@@ -63,5 +63,3 @@ def _writable(settings: Settings) -> bool:
     except OSError:
         return False
 
-
-app = create_app()
