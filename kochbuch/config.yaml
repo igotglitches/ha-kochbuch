@@ -1,0 +1,17 @@
+name: Kochbuch
+version: "0.1.0"
+slug: kochbuch
+description: Persönliches digitales Kochbuch mit Kochmodus, Varianten und Zeitplanung
+url: https://github.com/igotglitches/ha-kochbuch
+arch:
+  - amd64
+image: ghcr.io/igotglitches/ha-kochbuch-{arch}
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:chef-hat
+panel_title: Kochbuch
+homeassistant_api: true
+options: {}
+schema: {}

@@ -1,0 +1,60 @@
+name: Test & Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Backend tests
+        working-directory: kochbuch/backend
+        run: |
+          pip install -r requirements-dev.txt
+          pytest -q
+      - name: Frontend tests and build
+        working-directory: kochbuch/frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Read add-on version
+        id: version
+        run: echo "version=$(grep -E '^version:' kochbuch/config.yaml | sed -E 's/version: *"?([^"]+)"?/\1/')" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: kochbuch
+          platforms: linux/amd64
+          push: true
+          build-args: BUILD_VERSION=${{ steps.version.outputs.version }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-amd64:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-amd64:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
