@@ -1,0 +1,158 @@
+"""Local UI smoke test behind a simulated ingress prefix (dev tool, not run in CI).
+
+Usage:  .venv/Scripts/python scripts/ui_check.py <screenshot-dir>
+Needs:  pip install playwright && python -m playwright install chromium
+Starts the app with a temporary data dir under /api/hassio_ingress/test/,
+clicks through the main flows in an iPhone-sized viewport (light + dark)
+and writes screenshots. Fails on JS console errors or failed requests.
+"""
+
+import os
+import socket
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "kochbuch" / "backend"))
+
+import uvicorn  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from playwright.sync_api import expect, sync_playwright  # noqa: E402
+
+from app.config import Settings  # noqa: E402
+from app.homeassistant import HomeAssistant  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+PREFIX = "/api/hassio_ingress/test"
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def serve(data_dir: Path, port: int):
+    settings = Settings(version="ui-check", data_dir=data_dir,
+                        static_dir=ROOT / "kochbuch" / "backend" / "static",
+                        supervisor_token=None, ha_api_url="http://x")
+    outer = FastAPI()
+    outer.mount(PREFIX, create_app(settings, HomeAssistant("http://x", None)))
+    server = uvicorn.Server(uvicorn.Config(outer, port=port, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    for _ in range(50):
+        try:
+            socket.create_connection(("127.0.0.1", port), 0.2).close()
+            return server
+        except OSError:
+            time.sleep(0.1)
+    raise RuntimeError("server did not start")
+
+
+def main(out: Path):
+    out.mkdir(parents=True, exist_ok=True)
+    port = free_port()
+    with tempfile.TemporaryDirectory() as tmp:
+        serve(Path(tmp), port)
+        base = f"http://127.0.0.1:{port}{PREFIX}/"
+        problems = []
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for scheme in ("light", "dark"):
+                ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                          is_mobile=True, has_touch=True, color_scheme=scheme, locale="de-DE")
+                page = ctx.new_page()
+                page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
+                page.on("requestfailed", lambda r: problems.append(f"failed: {r.url}"))
+                page.on("response", lambda r: r.status >= 400 and "/photo" not in r.url and problems.append(f"{r.status}: {r.url}"))
+                page.on("dialog", lambda d: d.accept())
+                shot = lambda name: page.screenshot(path=str(out / f"{scheme}-{name}.png"), full_page=True)  # noqa: E731
+
+                page.goto(base)
+                if scheme == "light":
+                    expect(page.get_by_text("Noch keine Rezepte")).to_be_visible()
+                    shot("01-empty")
+                    page.get_by_role("button", name="Beispielrezepte anlegen").click()
+                expect(page.get_by_text("Einfacher Rührkuchen")).to_be_visible()
+                shot("02-browse")
+
+                page.get_by_placeholder("Suchen").fill("moehren")
+                expect(page.get_by_text("1 Rezept")).to_be_visible()
+                page.get_by_placeholder("Suchen").fill("")
+
+                page.get_by_text("Pfannkuchen").first.click()
+                expect(page.get_by_role("heading", name="Pfannkuchen", level=1)).to_be_visible()
+                page.get_by_role("button", name="Mehr").click()
+                page.get_by_role("button", name="Mehr").click()
+                expect(page.get_by_text("375 g").first).to_be_visible()
+                shot("03-recipe-scaled")
+
+                page.get_by_role("link", name="Kochen starten").click()
+                expect(page.get_by_text("Schritt 1 von 4")).to_be_visible()
+                expect(page.get_by_text("375 g").first).to_be_visible()  # scaling carried into cook mode
+                shot("04-cook")
+                page.get_by_role("button", name="Weiter ›").click()
+                expect(page.get_by_text("Schritt 2 von 4")).to_be_visible()
+                page.get_by_role("button", name="Kochmodus beenden").click()
+
+                page.goto(base + "#/r/ruehrkuchen")
+                expect(page.get_by_text("Original: rund Ø 26 cm")).to_be_visible()
+                page.get_by_label("Durchmesser in cm").fill("20")
+                page.get_by_label("Durchmesser in cm").press("Enter")
+                page.get_by_label("Durchmesser in cm").blur()
+                expect(page.get_by_text("Mengen ×")).to_be_visible()
+                shot("05-form-scaled")
+
+                page.goto(base + "#/r/american-pancakes")
+                page.get_by_role("button", name="Metrisch").click()
+                expect(page.get_by_text("355 ml").first).to_be_visible()
+
+                if scheme == "light":
+                    page.goto(base + "#/new")
+                    page.get_by_placeholder("z. B. Omas Apfelkuchen").fill("Testbrot")
+                    page.get_by_placeholder("Was ist zu tun?").fill("Verrühre alles.")
+                    page.get_by_role("button", name="+ Zutat").click()
+                    page.get_by_placeholder("z. B. Mehl").fill("Weizenmehl")
+                    page.get_by_placeholder("z. B. 200 oder 1/2").fill("500")
+                    page.get_by_placeholder("g", exact=True).fill("g")
+                    page.get_by_role("button", name="Einfügen").click()
+                    expect(page.locator(".preview").get_by_text("Weizenmehl")).to_be_visible()
+                    shot("06-editor")
+                    page.get_by_role("button", name="Rohtext").click()
+                    expect(page.locator("textarea.raw")).to_have_value(
+                        "---\ntitle: Testbrot\nstatus: gesammelt\n---\n\nVerrühre alles. @Weizenmehl{500%g}\n")
+                    page.get_by_role("button", name="Formular").click()
+                    page.get_by_role("button", name="Speichern").click()
+                    expect(page.get_by_role("heading", name="Testbrot", level=1)).to_be_visible()
+                    expect(page.get_by_text("500 g").first).to_be_visible()
+                    shot("07-saved")
+
+                    page.get_by_role("link", name="Bearbeiten").click()
+                    page.locator(".preview").get_by_text("Weizenmehl").click()
+                    page.get_by_placeholder("z. B. 200 oder 1/2").fill("750")
+                    page.get_by_role("button", name="Übernehmen").click()
+                    page.get_by_role("button", name="Speichern").click()
+                    expect(page.get_by_text("750 g").first).to_be_visible()
+
+                    page.get_by_role("link", name="Bearbeiten").click()
+                    page.get_by_role("button", name="Löschen", exact=True).click()
+                    expect(page.get_by_text("Einfacher Rührkuchen")).to_be_visible()
+                    expect(page.get_by_text("Testbrot")).to_have_count(0)
+
+                page.goto(base + "#/info")
+                expect(page.get_by_text("Backend antwortet")).to_be_visible()
+                ctx.close()
+            browser.close()
+        if problems:
+            print("PROBLEMS:\n" + "\n".join(problems))
+            sys.exit(1)
+        print(f"UI check passed, screenshots in {out}")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1] if len(sys.argv) > 1 else "ui-shots"))

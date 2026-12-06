@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
 from .homeassistant import HomeAssistant
+from .recipes_api import build_router
+from .store import RecipeStore
 
 
 def create_app(settings: Settings | None = None, ha: HomeAssistant | None = None) -> FastAPI:
@@ -20,6 +22,7 @@ def create_app(settings: Settings | None = None, ha: HomeAssistant | None = None
     ha = ha or HomeAssistant(settings.ha_api_url, settings.supervisor_token)
 
     app = FastAPI(title="Kochbuch", version=settings.version, docs_url=None, redoc_url=None)
+    app.include_router(build_router(RecipeStore(settings.data_dir)))
 
     @app.get("/api/health")
     async def health(request: Request) -> dict:
