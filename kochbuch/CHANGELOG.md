@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Add-on beendet sich beim Stoppen/Aktualisieren sauber (keine Supervisor-Warnung „did not handle SIGTERM“ mehr).
+
 ## 0.2.0
 
 - Rezepte als Cooklang-Dateien in `/data/recipes` (Metadaten: Titel, Status, Tags, Portionen, Form, Zeiten, Quelle).

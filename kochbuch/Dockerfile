@@ -27,4 +27,4 @@ LABEL io.hass.type="addon" \
       org.opencontainers.image.source="https://github.com/igotglitches/ha-kochbuch"
 
 EXPOSE 8099
-CMD ["uvicorn", "--factory", "app.main:create_app", "--host", "0.0.0.0", "--port", "8099", "--proxy-headers", "--forwarded-allow-ips", "*"]
+CMD ["python", "-m", "app.run"]
