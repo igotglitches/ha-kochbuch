@@ -12,15 +12,32 @@ export function fold(s) {
     .normalize('NFKD').replace(/[̀-ͯ]/g, '');
 }
 
+// Coarse, non-linear steps for the total-time slider; null = no limit.
+export const TIME_STEPS = [15, 30, 45, 60, 90, 120, 180, null];
+export const ANY_TIME = TIME_STEPS.length - 1;
+
+export function timeStepLabel(step) {
+  const m = TIME_STEPS[step];
+  if (m === null || m === undefined) return 'beliebig';
+  if (m < 60) return `${m} Min.`;
+  const h = m / 60;
+  return `${h === 1.5 ? '1 ½' : h} Std.`;
+}
+
+// Short labels under the slider
+export const TIME_TICKS = ['15', '30', '45', '1h', '1½h', '2h', '3h', '∞'];
+
 /**
  * Filter recipe summaries.
  * - q: free text over title, tags and ingredients (every word must match)
  * - statuses: recipe must have ONE of them (empty = all)
  * - tags: recipe must have ALL of them (empty = all)
+ * - maxMinutes: total time at most this (recipes without time are hidden); null = any
  */
-export function filterRecipes(recipes, { q = '', statuses = [], tags = [] } = {}) {
+export function filterRecipes(recipes, { q = '', statuses = [], tags = [], maxMinutes = null } = {}) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   return recipes
+    .filter((r) => maxMinutes === null || (r.total_minutes != null && r.total_minutes <= maxMinutes))
     .filter((r) => !statuses.length || statuses.includes(r.status))
     .filter((r) => tags.every((t) => r.tags.includes(t)))
     .filter((r) => {
@@ -40,10 +57,12 @@ export function loadFilter(json) {
     raw = {};
   }
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  const step = Number.isInteger(raw.timeStep) && raw.timeStep >= 0 && raw.timeStep <= ANY_TIME ? raw.timeStep : ANY_TIME;
   return {
     q: typeof raw.q === 'string' ? raw.q : '',
     statuses: list(raw.statuses),
     tags: list(raw.tags),
+    timeStep: step,
   };
 }
 

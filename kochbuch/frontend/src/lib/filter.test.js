@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { allTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, toggle } from './filter.js';
+import { ANY_TIME, TIME_STEPS, allTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
-  { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'] },
-  { title: 'Pfannkuchen', status: 'bewährt', tags: ['süß', 'schnell'], ingredients: ['Mehl', 'Eier'] },
-  { title: 'Apfelkuchen', status: 'standard', tags: ['süß', 'backen'], ingredients: ['Äpfel', 'Mehl'] },
+  { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
+  { title: 'Pfannkuchen', status: 'bewährt', tags: ['süß', 'schnell'], ingredients: ['Mehl', 'Eier'], total_minutes: 30 },
+  { title: 'Apfelkuchen', status: 'standard', tags: ['süß', 'backen'], ingredients: ['Äpfel', 'Mehl'], total_minutes: null },
 ];
 
 describe('filterRecipes', () => {
@@ -26,6 +26,11 @@ describe('filterRecipes', () => {
     expect(filterRecipes(R, { tags: ['süß', 'schnell'] }).map((r) => r.title)).toEqual(['Pfannkuchen']);
     expect(filterRecipes(R, { tags: ['süß', 'suppe'] })).toEqual([]);
   });
+  it('filters by maximum total time, hiding recipes without time', () => {
+    expect(filterRecipes(R, { maxMinutes: 30 }).map((r) => r.title)).toEqual(['Pfannkuchen']);
+    expect(filterRecipes(R, { maxMinutes: 60 }).map((r) => r.title)).toEqual(['Kartoffelsuppe', 'Pfannkuchen']);
+    expect(filterRecipes(R, { maxMinutes: null }).length).toBe(3);
+  });
   it('combines statuses and tags', () => {
     expect(filterRecipes(R, { tags: ['süß'], statuses: ['standard'] }).map((r) => r.title)).toEqual(['Apfelkuchen']);
   });
@@ -34,15 +39,20 @@ describe('filterRecipes', () => {
 describe('helpers', () => {
   it('folds umlauts', () => expect(fold('Grüße Öl')).toBe('gruesse oel'));
   it('lists tags alphabetically', () => expect(allTags(R)).toEqual(['backen', 'herzhaft', 'schnell', 'suppe', 'süß']));
+  it('time steps are coarse and non-linear, last = any', () => {
+    expect(TIME_STEPS).toEqual([15, 30, 45, 60, 90, 120, 180, null]);
+    expect([0, 3, 4, 5, ANY_TIME].map(timeStepLabel)).toEqual(['15 Min.', '1 Std.', '1 ½ Std.', '2 Std.', 'beliebig']);
+  });
   it('toggles list values', () => {
     expect(toggle(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);
   });
   it('loads saved filters, also old or broken ones', () => {
-    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"]}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'] });
-    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [] });
-    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [] });
-    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [] });
+    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1 });
+    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME });
+    expect(loadFilter('{"timeStep":99}').timeStep).toBe(ANY_TIME);
+    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME });
+    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME });
   });
   it('formats minutes', () => {
     expect(formatMinutes(45)).toBe('45 Min.');

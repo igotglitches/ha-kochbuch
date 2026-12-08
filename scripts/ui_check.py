@@ -87,18 +87,33 @@ def main(out: Path):
 
                 # filter panel: statuses = any of, tags = all of
                 page.get_by_role("button", name="Filter").click()
-                page.get_by_label("vegetarisch").check()
-                expect(page.get_by_text("3 Rezepte")).to_be_visible()
-                page.get_by_label("süß").check()  # tags: all of -> only Pfannkuchen
+                # time slider: 45 min (step 2) -> Pfannkuchen (45) and Pancakes (20); Suppe 55, Kuchen 100
+                slider = page.get_by_label("Maximale Gesamtzeit")
+                slider.focus()
+                slider.press("Home")
+                slider.press("ArrowRight")
+                slider.press("ArrowRight")
+                expect(page.locator(".time-value")).to_have_text("45 Min.")
+                quick = 2 if scheme == "light" else 3  # + "Testsuppe" (30 min) from the light run
+                expect(page.get_by_text(f"{quick} Rezepte")).to_be_visible()
+                slider.press("End")
+                expect(page.locator(".time-value")).to_have_text("beliebig")
+                page.get_by_label("vegetarisch", exact=True).check()
+                expect(page.get_by_text("4 Rezepte")).to_be_visible()
+                page.get_by_label("Suppe", exact=True).check()  # tags: all of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
-                page.get_by_label("süß").uncheck()
+                page.get_by_label("Suppe", exact=True).uncheck()
                 page.get_by_label("Standard").check()  # statuses: any of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
                 page.get_by_label("Bewährt").check()
                 expect(page.get_by_text("2 Rezepte")).to_be_visible()
+                slider.press("Home")
+                slider.press("ArrowRight")
+                slider.press("ArrowRight")
+                expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
                 shot("02b-filter-open")
                 page.get_by_role("button", name="Fertig").click()
-                expect(page.get_by_text("Filter: Standard, Bewährt, vegetarisch")).to_be_visible()
+                expect(page.get_by_text("Filter: bis 45 Min., Standard, Bewährt, vegetarisch")).to_be_visible()
                 shot("02c-filter-closed")
                 page.get_by_role("button", name="Zurücksetzen").click()
                 total = 4 if scheme == "light" else 5  # the light run imports "Testsuppe"
@@ -191,10 +206,10 @@ def main(out: Path):
             page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
             page.goto(base)
             page.get_by_role("button", name="Filter").click()
-            for label in ("backen", "frühstück", "herzhaft", "kuchen", "schnell", "suppe", "süß", "usa", "vegetarisch"):  # noqa: E501
+            for label in ("Amerikanisch", "Frühstück", "Kuchen & Dessert", "Ofen", "Suppe", "vegetarisch"):
                 box = page.get_by_label(label, exact=True)
                 expect(box).to_be_in_viewport()
-            page.get_by_label("usa", exact=True).check()
+            page.get_by_label("Amerikanisch", exact=True).check()
             expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
             page.screenshot(path=str(out / "desktop-filter.png"))
             ctx.close()

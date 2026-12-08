@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { STATUS_LABELS, allTags, filterRecipes, loadFilter, toggle } from '../lib/filter.js';
+  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, loadFilter, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -8,19 +8,26 @@
   let q = $state(saved.q);
   let statuses = $state(saved.statuses);
   let tags = $state(saved.tags);
+  let timeStep = $state(saved.timeStep);
   let open = $state(localStorage.getItem('browse-filter-open') === '1');
   let data = $state(null);
   let error = $state('');
   let busy = $state(false);
 
   const recipes = $derived(data?.recipes ?? []);
-  const shown = $derived(filterRecipes(recipes, { q, statuses, tags }));
+  const maxMinutes = $derived(TIME_STEPS[timeStep]);
+  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes }));
   const tagList = $derived(allTags(recipes));
-  const activeCount = $derived(statuses.length + tags.length);
-  const summary = $derived([...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags].join(', '));
+  const timeActive = $derived(timeStep !== ANY_TIME);
+  const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0));
+  const summary = $derived(
+    [timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags]
+      .filter(Boolean)
+      .join(', '),
+  );
 
   $effect(() => {
-    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags }));
+    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags, timeStep }));
   });
   $effect(() => {
     localStorage.setItem('browse-filter-open', open ? '1' : '0');
@@ -29,6 +36,7 @@
   function resetFilters() {
     statuses = [];
     tags = [];
+    timeStep = ANY_TIME;
   }
 
   async function load() {
@@ -76,6 +84,23 @@
 
   {#if open && recipes.length}
     <section class="card filters" aria-label="Filter">
+      <fieldset>
+        <legend>Gesamtzeit <span class="muted">bis</span> <b class="time-value">{timeStepLabel(timeStep)}</b></legend>
+        <input
+          class="time-slider"
+          type="range"
+          min="0"
+          max={ANY_TIME}
+          step="1"
+          bind:value={timeStep}
+          aria-label="Maximale Gesamtzeit"
+          aria-valuetext={timeStepLabel(timeStep)}
+        />
+        <div class="ticks" aria-hidden="true">
+          {#each TIME_TICKS as tick, i}<span class:on={i === timeStep}>{tick}</span>{/each}
+        </div>
+        {#if timeActive}<p class="muted hint">Rezepte ohne Zeitangabe werden ausgeblendet.</p>{/if}
+      </fieldset>
       <fieldset>
         <legend>Status <span class="muted">(eins davon)</span></legend>
         <div class="checks">
@@ -153,6 +178,17 @@
   .chev { transition: transform 0.15s; }
   .chev.up { transform: rotate(180deg); }
   .filters { margin-bottom: 12px; }
+  .time-value { color: var(--accent); }
+  .time-slider { width: 100%; padding: 0; border: 0; min-height: 44px; background: transparent; accent-color: var(--accent); }
+  .time-slider:focus { outline: none; }
+  .time-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ticks span { white-space: nowrap; }
+  .ticks { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin: -6px 2px 0; }
+  .ticks span { width: 2.2em; text-align: center; }
+  .ticks span:first-child { text-align: left; }
+  .ticks span:last-child { text-align: right; }
+  .ticks .on { color: var(--accent); font-weight: 700; }
+  .hint { font-size: 0.8rem; margin: 6px 0 0; }
   fieldset { border: 0; padding: 0; margin: 0 0 12px; }
   legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
   legend .muted { font-weight: 400; font-size: 0.85rem; }

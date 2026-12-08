@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Filter: Schieber für die Gesamtzeit in groben Stufen (15, 30, 45 Min., 1, 1½, 2, 3 Std., beliebig).
+- Beispielrezepte mit korrekt geschriebenen Tags.
+
 ## 0.2.3
 
 - Import von Cooklang-Dateien (mehrere auf einmal, Fotos mit gleichem Dateinamen werden zugeordnet). Doppelte werden übersprungen, Überschreiben nur auf Wunsch.

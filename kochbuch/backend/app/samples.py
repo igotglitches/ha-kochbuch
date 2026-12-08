@@ -9,7 +9,7 @@ SAMPLES = {
     "pfannkuchen": """---
 title: Pfannkuchen
 status: bewährt
-tags: [süß, schnell, vegetarisch]
+tags: [vegetarisch]
 servings: 4
 prep time: 25 min
 cook time: 20 min
@@ -28,7 +28,7 @@ Wende ihn und backe die zweite Seite ~{1%Minute}.
     "ruehrkuchen": """---
 title: Einfacher Rührkuchen
 status: standard
-tags: [backen, kuchen, vegetarisch]
+tags: [Kuchen & Dessert, vegetarisch, Ofen]
 servings: 12 Stücke
 form: Springform rund 26
 prep time: 20 min
@@ -57,7 +57,7 @@ Lass den Kuchen ~{30%Minuten} in der Form abkühlen.
     "kartoffelsuppe": """---
 title: Kartoffelsuppe
 status: ausprobiert
-tags: [suppe, herzhaft, vegetarisch]
+tags: [Suppe, vegetarisch]
 servings: 4
 prep time: 30 min
 cook time: 25 min
@@ -77,7 +77,7 @@ Bestreue die Suppe mit @?Petersilie{1/2%Bund}(gehackt).
     "american-pancakes": """---
 title: American Pancakes
 status: gesammelt
-tags: [süß, frühstück, usa]
+tags: [Frühstück, vegetarisch, Amerikanisch]
 servings: 2
 prep time: 20 min
 source: https://example.com/pancakes
