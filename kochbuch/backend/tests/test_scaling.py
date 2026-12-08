@@ -120,3 +120,35 @@ def test_range_scaling():
 
 def test_fahrenheit_text():
     assert fahrenheit_to_celsius_text("bei 400 °F backen") == "bei 205 °C backen"
+
+
+def test_recipe_times_canonical_keys_and_aliases():
+    from app.scaling import recipe_times
+    assert recipe_times({"prep time": "35 min", "cook time": "85 min"}) == {"active": 35, "cook": 85, "total": 120}
+    assert recipe_times({"prep time": "30 min"}) == {"active": 30, "cook": None, "total": 30}
+    assert recipe_times({"prep time": "30 min", "cook time": "1 h", "time required": "1 Tag"}) == {"active": 30, "cook": 60, "total": 1440}
+    assert recipe_times({"active time": "10", "total time": "1h"}) == {"active": 10, "cook": None, "total": 60}
+    assert recipe_times({}) == {"active": None, "cook": None, "total": None}
+
+
+@pytest.mark.parametrize("x,unit,expected", [
+    (1.5, "Zehen", "1 ½"), (0.5, "Stange", "½"), (1.5, "Tassen", "1 ½"), (2.25, "cm", "2 ¼"), (0.75, "Kugel", "¾"),
+])
+def test_count_like_units_use_fractions(x, unit, expected):
+    assert format_number(x, unit) == expected
+
+
+@pytest.mark.parametrize("amount,amount_max,unit,expected", [
+    (10, None, "minutes", "10 Min."), (60, 75, "minutes", "60–75 Min."), (1, None, "hour", "1 Std."),
+    (1.5, None, "hours", "1 ½ Std."), (30, None, "seconds", "30 Sek."), (1, None, "days", "1 Tag"),
+    (2, None, "Tage", "2 Tage"), (20, None, "Minuten", "20 Min."), (5, None, "", "5 Min."),
+])
+def test_format_timer_german(amount, amount_max, unit, expected):
+    from app.scaling import format_timer
+    assert format_timer({"amount": amount, "amount_max": amount_max, "unit": unit}) == expected
+
+
+def test_timers_in_scaled_recipe_are_german():
+    out = scale_recipe(parse("---\ntitle: T\n---\n\nBacken ~{60-75%minutes}."))
+    timer = next(i for i in out["blocks"][0]["items"] if i["type"] == "timer")
+    assert timer["quantity"] == "60–75 Min."

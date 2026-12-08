@@ -101,7 +101,8 @@ def main(out: Path):
                 expect(page.get_by_text("Filter: Standard, Bewährt, vegetarisch")).to_be_visible()
                 shot("02c-filter-closed")
                 page.get_by_role("button", name="Zurücksetzen").click()
-                expect(page.get_by_text("4 Rezepte")).to_be_visible()
+                total = 4 if scheme == "light" else 5  # the light run imports "Testsuppe"
+                expect(page.get_by_text(f"{total} Rezepte")).to_be_visible()
 
                 page.get_by_text("Pfannkuchen").first.click()
                 expect(page.get_by_role("heading", name="Pfannkuchen", level=1)).to_be_visible()
@@ -162,6 +163,24 @@ def main(out: Path):
                     expect(page.get_by_text("Einfacher Rührkuchen")).to_be_visible()
                     expect(page.get_by_text("Testbrot")).to_have_count(0)
 
+                if scheme == "light":
+                    page.goto(base + "#/import")
+                    page.locator("input[type=file]").set_input_files([
+                        {"name": "Testsuppe.cook", "mimeType": "application/octet-stream",
+                         "buffer": b"---\ntitle: Testsuppe\nprep time: 10 min\ncook time: 20 min\n---\n\n"
+                                   b"@Wasser{1%l} kochen.\n"},
+                        {"name": "Pfannkuchen.cook", "mimeType": "application/octet-stream",
+                         "buffer": b"---\ntitle: Pfannkuchen\n---\n\nAnders.\n"},
+                    ])
+                    expect(page.get_by_text("2 Dateien ausgewählt")).to_be_visible()
+                    page.get_by_role("button", name="Importieren", exact=True).click()
+                    expect(page.get_by_text("✓ importiert")).to_be_visible()
+                    expect(page.get_by_text("! nicht überschrieben")).to_be_visible()
+                    shot("08-import")
+                    page.get_by_role("link", name="Testsuppe.cook").click()
+                    expect(page.get_by_text("Koch-/Backzeit")).to_be_visible()
+                    expect(page.get_by_text("30 Min.")).to_be_visible()
+
                 page.goto(base + "#/info")
                 expect(page.get_by_text("Backend antwortet")).to_be_visible()
                 ctx.close()
@@ -172,7 +191,7 @@ def main(out: Path):
             page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
             page.goto(base)
             page.get_by_role("button", name="Filter").click()
-            for label in ("backen", "frühstück", "herzhaft", "kuchen", "schnell", "suppe", "süß", "usa", "vegetarisch"):
+            for label in ("backen", "frühstück", "herzhaft", "kuchen", "schnell", "suppe", "süß", "usa", "vegetarisch"):  # noqa: E501
                 box = page.get_by_label(label, exact=True)
                 expect(box).to_be_in_viewport()
             page.get_by_label("usa", exact=True).check()

@@ -32,7 +32,7 @@ def test_create_list_get(client):
     listing = client.get("/api/recipes").json()
     assert listing["statuses"] == ["gesammelt", "ausprobiert", "bewährt", "standard"]
     card = listing["recipes"][0]
-    assert card["title"] == "Grießbrei" and card["active_minutes"] == 10 and card["total_minutes"] == 15
+    assert card["title"] == "Grießbrei" and card["active_minutes"] == 10 and card["total_minutes"] == 15  # legacy keys
     assert card["ingredients"] == ["Grieß", "Milch"]
     r = client.get(f"/api/recipes/{slug}", params={"servings": 4}).json()
     assert r["scaling"]["factor"] == 2
@@ -135,3 +135,83 @@ def test_broken_file_is_listed_and_editable_raw(client, tmp_path):
     assert edit["metadata"] is None and "title" in edit["source"]
     fixed = "---\ntitle: Repariert\n---\n\nText\n"
     assert client.put("/api/recipes/kaputt", json={"source": fixed}).status_code == 200
+
+
+# ------------------------------------------------------------------ import
+
+def _png(color="red"):
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _import(client, files, **params):
+    r = client.post("/api/import", params=params, files=[("files", f) for f in files])
+    assert r.status_code == 200, r.text
+    return {x["file"]: x for x in r.json()["results"]}
+
+
+CHEF = ('---\ntitle: "Erdäpfelgulasch"\nservings: 4\nprep time: "35 min"\ncook time: "20 min"\n'
+        'author: "jemand"\ntags: ["Chefkoch"]\n---\n\n@Zwiebeln{3} in @Schmalz{4%EL} rösten. ~{20%minutes} kochen.\n')
+
+
+def test_import_cook_files_with_canonical_times(client):
+    res = _import(client, [("Erdäpfelgulasch.cook", CHEF.encode(), "application/octet-stream")])
+    assert res["Erdäpfelgulasch.cook"] == {"file": "Erdäpfelgulasch.cook", "status": "importiert", "slug": "erdaepfelgulasch"}
+    card = client.get("/api/recipes").json()["recipes"][0]
+    assert (card["active_minutes"], card["total_minutes"], card["status"]) == (35, 55, "gesammelt")
+    r = client.get("/api/recipes/erdaepfelgulasch").json()
+    assert r["times"]["cook_label"] == "20 Min." and r["author"] == "jemand"
+
+
+def test_reimport_is_idempotent_and_never_overwrites_silently(client, tmp_path):
+    _import(client, [("a.cook", CHEF.encode(), "text/plain")])
+    assert _import(client, [("a.cook", CHEF.encode(), "text/plain")])["a.cook"]["status"] == "unverändert"
+    changed = CHEF.replace("4%EL", "5%EL").encode()
+    res = _import(client, [("a.cook", changed, "text/plain")])["a.cook"]
+    assert res["status"] == "übersprungen"
+    assert "4%EL" in client.get("/api/recipes/erdaepfelgulasch/edit").json()["source"]
+    res = _import(client, [("a.cook", changed, "text/plain")], overwrite="true")["a.cook"]
+    assert res["status"] == "überschrieben"
+    assert "5%EL" in client.get("/api/recipes/erdaepfelgulasch/edit").json()["source"]
+    assert len(list((tmp_path / "trash").glob("*-erdaepfelgulasch.cook"))) == 1  # old version kept
+
+
+def test_import_title_from_filename_crlf_and_cp1252(client):
+    no_meta = "Gib @Salz{} dazu.\r\n".encode("cp1252")
+    meta_no_title = "---\r\nservings: 2\r\n---\r\n\r\nRühren.\r\n".encode("utf-8-sig")
+    res = _import(client, [("Omas Brühe.cook", no_meta, "text/plain"), ("Ohne Titel.cook", meta_no_title, "text/plain")])
+    assert res["Omas Brühe.cook"]["slug"] == "omas-bruehe"
+    assert res["Ohne Titel.cook"]["slug"] == "ohne-titel"
+    src = client.get("/api/recipes/ohne-titel/edit").json()["source"]
+    assert src.startswith("---\ntitle: Ohne Titel\nservings: 2\n---")
+    assert client.get("/api/recipes/omas-bruehe").json()["title"] == "Omas Brühe"
+
+
+def test_import_pairs_photos_by_file_name(client):
+    res = _import(client, [
+        ("Erdäpfelgulasch.jpg", _png(), "image/jpeg"),  # image before recipe in the upload
+        ("Erdäpfelgulasch.cook", CHEF.encode(), "text/plain"),
+        ("Fremd.png", _png("blue"), "image/png"),
+    ])
+    assert res["Erdäpfelgulasch.jpg"]["status"] == "foto"
+    assert res["Fremd.png"]["status"] == "fehler"
+    assert client.get("/api/recipes/erdaepfelgulasch").json()["photo_version"]
+
+
+def test_import_reports_broken_files_and_continues(client):
+    res = _import(client, [
+        ("kaputt.cook", b"---\ntitle: [x\n---\n", "text/plain"),
+        ("gut.cook", CHEF.encode(), "text/plain"),
+        ("tabelle.xlsx", b"PK", "application/octet-stream"),
+    ])
+    assert res["kaputt.cook"]["status"] == "fehler" and "YAML" in res["kaputt.cook"]["message"]
+    assert res["gut.cook"]["status"] == "importiert"
+    assert res["tabelle.xlsx"]["status"] == "fehler"
+
+
+def test_legacy_time_keys_still_work(client):
+    src = "---\ntitle: Alt\nactive time: 10 min\ntotal time: 1 h\n---\n\nA\n"
+    client.post("/api/recipes", json={"source": src})
+    card = client.get("/api/recipes").json()["recipes"][0]
+    assert (card["active_minutes"], card["total_minutes"]) == (10, 60)

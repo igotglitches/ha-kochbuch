@@ -141,8 +141,9 @@
         <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={form.tags} placeholder="kuchen, backen" /></label>
         <div class="row">
           <label class="field"><span>Arbeitszeit</span><input bind:value={form.active} placeholder="20 min" /></label>
-          <label class="field"><span>Gesamtzeit</span><input bind:value={form.total} placeholder="1 h 30 min" /></label>
+          <label class="field"><span>Koch-/Backzeit</span><input bind:value={form.cook} placeholder="45 min" /></label>
         </div>
+        <label class="field"><span>Gesamtzeit (nur nötig, wenn mehr als beides zusammen, z. B. Ruhen über Nacht)</span><input bind:value={form.total} placeholder="leer = Arbeits- + Koch-/Backzeit" /></label>
         <label class="field"><span>Backform (optional, für Umrechnung)</span><input bind:value={form.form} placeholder="rund 26 oder eckig 20x30" /></label>
         <label class="field"><span>Quelle</span><input bind:value={form.source} placeholder="Link, Buch oder Person" /></label>
       </section>

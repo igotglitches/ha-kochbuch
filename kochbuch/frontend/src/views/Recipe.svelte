@@ -73,6 +73,15 @@
     }
   }
 
+  // "https://www.chefkoch.de/rezepte/..." -> "chefkoch.de"
+  function sourceLabel(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return url;
+    }
+  }
+
   const scaled = $derived(recipe && (recipe.scaling.factor !== 1 || recipe.scaling.metric));
   const photo = $derived(recipe ? photoUrl(slug, recipe.photo_version) : null);
 </script>
@@ -96,12 +105,13 @@
     {#if recipe.times.active_label || recipe.times.total_label}
       <p class="times">
         {#if recipe.times.active_label}<span>👐 Arbeitszeit <b>{recipe.times.active_label}</b></span>{/if}
+        {#if recipe.times.cook_label}<span>🔥 Koch-/Backzeit <b>{recipe.times.cook_label}</b></span>{/if}
         {#if recipe.times.total_label}<span>⏱ Gesamt <b>{recipe.times.total_label}</b></span>{/if}
       </p>
     {/if}
-    {#if recipe.source}
+    {#if recipe.source || recipe.author}
       <p class="source muted">Quelle:
-        {#if /^https?:\/\//.test(recipe.source)}<a href={recipe.source} target="_blank" rel="noopener">{recipe.source}</a>{:else}{recipe.source}{/if}
+        {#if /^https?:\/\//.test(recipe.source)}<a href={recipe.source} target="_blank" rel="noopener">{sourceLabel(recipe.source)}</a>{:else}{recipe.source}{/if}{#if recipe.author}{recipe.source ? ' · ' : ''}von {recipe.author}{/if}
       </p>
     {/if}
 

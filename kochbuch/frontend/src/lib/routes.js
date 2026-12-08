@@ -8,6 +8,7 @@ export function parseHash(hash) {
   if (parts.length === 0) return { name: 'browse', params };
   if (parts[0] === 'new' && parts.length === 1) return { name: 'edit', slug: null, params };
   if (parts[0] === 'info' && parts.length === 1) return { name: 'info', params };
+  if (parts[0] === 'import' && parts.length === 1) return { name: 'import', params };
   if (parts[0] === 'r' && parts[1] && parts.length <= 3) {
     const slug = parts[1];
     if (parts.length === 2) return { name: 'recipe', slug, params };

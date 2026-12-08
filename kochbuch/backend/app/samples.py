@@ -11,8 +11,8 @@ title: Pfannkuchen
 status: bewährt
 tags: [süß, schnell, vegetarisch]
 servings: 4
-active time: 25 min
-total time: 45 min
+prep time: 25 min
+cook time: 20 min
 ---
 
 Gib @Mehl{250%g}, @Milch{500%ml}, @Eier{4} und @Salz{=1%Prise} in eine #Rührschüssel{} und verrühre alles mit dem #Schneebesen{} zu einem glatten Teig.
@@ -31,8 +31,9 @@ status: standard
 tags: [backen, kuchen, vegetarisch]
 servings: 12 Stücke
 form: Springform rund 26
-active time: 20 min
-total time: 1 h 30 min
+prep time: 20 min
+cook time: 50 min
+time required: 1 h 40 min
 ---
 
 = Teig
@@ -58,8 +59,8 @@ title: Kartoffelsuppe
 status: ausprobiert
 tags: [suppe, herzhaft, vegetarisch]
 servings: 4
-active time: 30 min
-total time: 55 min
+prep time: 30 min
+cook time: 25 min
 source: Grundrezept
 ---
 
@@ -78,8 +79,7 @@ title: American Pancakes
 status: gesammelt
 tags: [süß, frühstück, usa]
 servings: 2
-active time: 20 min
-total time: 20 min
+prep time: 20 min
 source: https://example.com/pancakes
 ---
 

@@ -249,7 +249,7 @@ def _coerce(value: str) -> Any:
 
 
 META_ORDER = [
-    "title", "status", "tags", "servings", "form", "active time", "total time",
+    "title", "status", "tags", "servings", "form", "prep time", "cook time", "time required",
     "source", "author", "variant of", "variant base",
 ]
 

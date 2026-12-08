@@ -3,6 +3,7 @@
   import Browse from './views/Browse.svelte';
   import Cook from './views/Cook.svelte';
   import Editor from './views/Editor.svelte';
+  import Import from './views/Import.svelte';
   import Info from './views/Info.svelte';
   import Recipe from './views/Recipe.svelte';
 
@@ -19,6 +20,8 @@
   {#key route.slug}<Cook slug={route.slug} params={route.params} />{/key}
 {:else if route.name === 'info'}
   <Info />
+{:else if route.name === 'import'}
+  <Import />
 {:else}
   <div class="page">
     <h1>Seite nicht gefunden</h1>

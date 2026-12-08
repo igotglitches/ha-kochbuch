@@ -18,8 +18,10 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from . import cooklang
-from .scaling import parse_duration, parse_servings
+from .scaling import parse_servings, recipe_times
 
 STATUSES = ["gesammelt", "ausprobiert", "bewährt", "standard"]
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
@@ -48,6 +50,18 @@ def validate_source(source: str) -> dict[str, Any]:
     if status is not None and status not in STATUSES:
         raise cooklang.CooklangError(f"Unbekannter Status „{status}“. Erlaubt: {', '.join(STATUSES)}.")
     return parsed
+
+
+def ensure_title(source: str, fallback: str) -> str:
+    """Give a recipe without title the file name as title (Cooklang convention)."""
+    meta, body = cooklang.split_front_matter(source)
+    if str(meta.get("title") or "").strip():
+        return source
+    title_line = yaml.safe_dump({"title": fallback}, allow_unicode=True).strip()
+    if source.lstrip("\ufeff").startswith("---"):
+        first, rest = source.lstrip("\ufeff").split("\n", 1)
+        return f"{first}\n{title_line}\n{rest}"
+    return f"---\n{title_line}\n---\n\n{source}"
 
 
 def normalize_meta(meta: dict[str, Any]) -> dict[str, Any]:
@@ -104,6 +118,7 @@ class RecipeStore:
                             "ingredients": [], "photo_version": None})
                 continue
             meta = parsed["metadata"]
+            times = recipe_times(meta)
             tags = meta.get("tags") or []
             if isinstance(tags, str):
                 tags = [t.strip() for t in tags.split(",") if t.strip()]
@@ -113,8 +128,8 @@ class RecipeStore:
                 "status": meta.get("status") or "gesammelt",
                 "tags": [str(t) for t in tags],
                 "servings": parse_servings(meta.get("servings")),
-                "active_minutes": parse_duration(meta.get("active time")),
-                "total_minutes": parse_duration(meta.get("total time")),
+                "active_minutes": times["active"],
+                "total_minutes": times["total"],
                 "ingredients": sorted({i["name"] for i in cooklang.ingredients_of(parsed["blocks"])}),
                 "photo_version": self.photo_version(slug),
                 "modified": int(path.stat().st_mtime),
@@ -149,15 +164,45 @@ class RecipeStore:
         tmp.replace(path)
 
     def delete(self, slug: str) -> None:
-        path = self._path(slug)
-        if not path.is_file():
+        if not self._path(slug).is_file():
             raise NotFound(slug)
+        self._to_trash(slug)
+
+    # ------------------------------------------------------------ import
+
+    def import_recipe(self, filename: str, data: bytes, overwrite: bool = False) -> dict[str, Any]:
+        """Import one .cook file. Never overwrites unless asked; then the old file goes to the trash."""
+        stem = Path(filename).stem
+        try:
+            source = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            source = data.decode("cp1252")
+        source = source.replace("\r\n", "\n")
+        source = ensure_title(source, stem)
+        parsed = validate_source(source)
+        slug = slugify(str(parsed["metadata"]["title"]))
+        if self.exists(slug):
+            if self.read(slug) == (source if source.endswith("\n") else source + "\n"):
+                return {"status": "unverändert", "slug": slug}
+            if not overwrite:
+                return {"status": "übersprungen", "slug": slug,
+                        "message": "Ein Rezept mit diesem Titel gibt es schon (nicht überschrieben)."}
+            self._to_trash(slug, keep_media=True)
+            self._write(slug, source)
+            return {"status": "überschrieben", "slug": slug}
+        self._write(slug, source)
+        return {"status": "importiert", "slug": slug}
+
+    def _to_trash(self, slug: str, keep_media: bool = False) -> None:
+        path = self._path(slug)
         self.trash.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        shutil.move(str(path), self.trash / f"{stamp}-{slug}.cook")
-        media = self.recipes / slug
-        if media.is_dir():
-            shutil.move(str(media), self.trash / f"{stamp}-{slug}")
+        shutil.copy2(path, self.trash / f"{stamp}-{slug}.cook")
+        if not keep_media:
+            path.unlink()
+            media = self.recipes / slug
+            if media.is_dir():
+                shutil.move(str(media), self.trash / f"{stamp}-{slug}")
 
     def set_photo(self, slug: str, data: bytes) -> int:
         from PIL import Image, ImageOps

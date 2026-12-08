@@ -47,7 +47,10 @@ _TO_METRIC = {
 # units where amounts are best shown as fractions (½, ¼, ...)
 _COUNT_LIKE = {"", "EL", "TL", "tbsp", "tsp", "cup", "stück", "stk", "stk.", "prise", "prisen",
                "bund", "dose", "dosen", "pck", "pck.", "päckchen", "packung", "zehe", "zehen",
-               "scheibe", "scheiben", "msp", "msp.", "becher", "glas", "handvoll", "stick", "zweig", "zweige"}
+               "scheibe", "scheiben", "msp", "msp.", "becher", "glas", "handvoll", "stick", "zweig", "zweige",
+               "stange", "stangen", "tasse", "tassen", "kugel", "kugeln", "stücke", "spritzer", "große",
+               "kleine", "mittelgroße", "cm", "blatt", "blätter", "knolle", "knollen", "kopf", "köpfe",
+               "würfel", "beutel", "flasche", "flaschen", "tropfen", "stiel", "stiele", "portion", "portionen"}
 
 
 def canonical_unit(unit: str) -> str | None:
@@ -198,6 +201,28 @@ def parse_duration(value: Any) -> int | None:
     return int(round(total)) if found else None
 
 
+def recipe_times(meta: dict[str, Any]) -> dict[str, int | None]:
+    """Working, cooking and total time in minutes.
+
+    Uses the Cooklang canonical keys ``prep time`` (Arbeitszeit), ``cook time``
+    (Koch-/Backzeit) and ``time required`` (Gesamtzeit); older keys
+    ``active time``/``total time``/``duration`` are read as aliases. Without an
+    explicit total, total = prep + cook.
+    """
+    def first(*keys):
+        for k in keys:
+            if meta.get(k) not in (None, ""):
+                return parse_duration(meta.get(k))
+        return None
+
+    prep = first("prep time", "active time")
+    cook = first("cook time")
+    total = first("time required", "total time", "duration")
+    if total is None and (prep is not None or cook is not None):
+        total = (prep or 0) + (cook or 0)
+    return {"active": prep, "cook": cook, "total": total}
+
+
 def format_duration(minutes: int | None) -> str:
     if minutes is None:
         return ""
@@ -205,6 +230,35 @@ def format_duration(minutes: int | None) -> str:
         return f"{minutes} Min."
     h, m = divmod(minutes, 60)
     return f"{h} Std. {m} Min." if m else f"{h} Std."
+
+
+def _time_unit_label(unit: str, amount: float | None, amount_max: float | None) -> str:
+    """German short label for timer units ('minutes' -> 'Min.', 'hours' -> 'Std.')."""
+    u = (unit or "").strip().lower().rstrip(".")
+    if not u:
+        return "Min."
+    if u.startswith(("min", "m")) and not u.startswith("ms"):
+        return "Min."
+    if u.startswith(("h", "std", "stu")):
+        return "Std."
+    if u.startswith(("sek", "sec", "s")):
+        return "Sek."
+    if u.startswith(("d", "tag")):
+        n = amount_max if amount_max is not None else amount
+        return "Tag" if n == 1 else "Tage"
+    return unit
+
+
+def format_timer(item: dict[str, Any]) -> str:
+    """Timer duration in German, e.g. '10 Min.', '60–75 Min.', '1 ½ Std.'."""
+    amount, amount_max = item.get("amount"), item.get("amount_max")
+    label = _time_unit_label(item.get("unit", ""), amount, amount_max)
+    if amount is None:
+        return f"{item.get('amount_text', '')} {label}".strip() if item.get("amount_text") else ""
+    num = format_number(amount, "Stück")
+    if amount_max is not None:
+        num = f"{num}–{format_number(amount_max, 'Stück')}"
+    return f"{num} {label}"
 
 
 def timer_minutes(item: dict[str, Any]) -> float | None:
@@ -296,7 +350,7 @@ def scale_recipe(parsed: dict[str, Any], *, servings: float | None = None, form:
             if item["type"] == "ingredient":
                 _scale_item(item, factor, metric)
             elif item["type"] == "timer":
-                item["quantity"] = format_quantity(item)
+                item["quantity"] = format_timer(item)
             elif item["type"] == "text" and metric:
                 item["value"] = fahrenheit_to_celsius_text(item["value"])
         if block.get("section") is None:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+- Import von Cooklang-Dateien (mehrere auf einmal, Fotos mit gleichem Dateinamen werden zugeordnet). Doppelte werden übersprungen, Überschreiben nur auf Wunsch.
+- Zeiten nach Cooklang-Standard: `prep time` (Arbeitszeit), `cook time` (Koch-/Backzeit), `time required` (Gesamtzeit; sonst Summe). Ältere Schlüssel werden weiter gelesen und beim Speichern umgestellt.
+- Zeitangaben in Schritten auf Deutsch („60–75 Min.“ statt „60-75 minutes“).
+- Mehr Mengeneinheiten mit Brüchen beim Skalieren (Zehen, Stange, Tasse, Kugel, cm …).
+- Rezeptansicht zeigt Autor und Quelle kurz („chefkoch.de · von …“).
+
 ## 0.2.2
 
 - Stöbern: Filter jetzt als aufklappbarer Bereich mit Checkboxen statt seitlich scrollender Bänder (funktioniert auch mit der Maus). Mehrere Status (eins davon) und mehrere Tags (alle davon) kombinierbar.

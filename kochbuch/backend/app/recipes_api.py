@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, UploadFile
@@ -10,10 +11,11 @@ from pydantic import BaseModel
 
 from . import cooklang
 from .samples import SAMPLES
-from .scaling import format_duration, has_imperial, parse_duration, scale_recipe, timer_minutes
-from .store import STATUSES, NotFound, RecipeStore, normalize_meta
+from .scaling import format_duration, has_imperial, recipe_times, scale_recipe, timer_minutes
+from .store import STATUSES, NotFound, RecipeStore, normalize_meta, slugify
 
 MAX_PHOTO_BYTES = 25 * 1024 * 1024
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
 
 
 class Block(BaseModel):
@@ -81,18 +83,20 @@ def build_router(store: RecipeStore) -> APIRouter:
             timer_minutes(i) or 0 for b in scaled["blocks"] if b["type"] == "step"
             for i in b["items"] if i["type"] == "timer"
         )
-        active = parse_duration(meta.get("active time"))
-        total = parse_duration(meta.get("total time"))
+        times = recipe_times(meta)
         return {
             "slug": slug,
             "title": str(meta.get("title") or slug),
             "status": meta.get("status") or "gesammelt",
             "tags": meta.get("tags") or [],
             "source": meta.get("source") or "",
+            "author": str(meta.get("author") or ""),
             "metadata": meta,
             "times": {
-                "active": active, "total": total,
-                "active_label": format_duration(active), "total_label": format_duration(total),
+                **times,
+                "active_label": format_duration(times["active"]),
+                "cook_label": format_duration(times["cook"]),
+                "total_label": format_duration(times["total"]),
                 "timers_minutes": round(timer_total),
             },
             "scaling": scaled["scaling"],
@@ -165,6 +169,43 @@ def build_router(store: RecipeStore) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(422, str(exc))
         return {"photo_version": version}
+
+    @r.post("/import")
+    async def import_files(files: list[UploadFile], overwrite: bool = False) -> dict:
+        """Import .cook files; images named like a recipe file become its photo."""
+        results = []
+        by_stem: dict[str, str] = {}
+        images = []
+        for f in files:
+            name = f.filename or "datei"
+            data = await f.read(MAX_PHOTO_BYTES + 1)
+            ext = Path(name).suffix.lower()
+            if len(data) > MAX_PHOTO_BYTES:
+                results.append({"file": name, "status": "fehler", "message": "Datei zu groß (max. 25 MB)."})
+            elif ext in IMAGE_EXTS:
+                images.append((name, data))
+            elif ext in (".cook", ".txt", ".md", ""):
+                try:
+                    res = store.import_recipe(name, data, overwrite=overwrite)
+                    by_stem[Path(name).stem.lower()] = res["slug"]
+                    results.append({"file": name, **res})
+                except (cooklang.CooklangError, UnicodeDecodeError) as exc:
+                    results.append({"file": name, "status": "fehler", "message": str(exc)})
+            else:
+                results.append({"file": name, "status": "fehler", "message": "Unbekannter Dateityp."})
+        for name, data in images:
+            stem = Path(name).stem.lower()
+            slug = by_stem.get(stem) or slugify(Path(name).stem)
+            if not store.exists(slug):
+                results.append({"file": name, "status": "fehler",
+                                "message": "Kein Rezept mit gleichem Dateinamen gefunden."})
+                continue
+            try:
+                store.set_photo(slug, data)
+                results.append({"file": name, "status": "foto", "slug": slug})
+            except ValueError as exc:
+                results.append({"file": name, "status": "fehler", "message": str(exc)})
+        return {"results": results}
 
     @r.post("/samples")
     def create_samples() -> dict:

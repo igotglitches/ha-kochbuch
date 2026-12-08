@@ -1,6 +1,8 @@
 // Pure helpers for the structured recipe editor.
 
-const KNOWN = ['title', 'status', 'tags', 'servings', 'form', 'active time', 'total time', 'source'];
+// Cooklang canonical time keys; older aliases are read and dropped on save.
+const KNOWN = ['title', 'status', 'tags', 'servings', 'form', 'prep time', 'cook time', 'time required',
+  'active time', 'total time', 'source'];
 
 export function metaToForm(meta = {}) {
   const extra = {};
@@ -12,8 +14,9 @@ export function metaToForm(meta = {}) {
     tags: Array.isArray(tags) ? tags.join(', ') : (tags ?? ''),
     servings: meta?.servings ?? '',
     form: meta?.form ?? '',
-    active: meta?.['active time'] ?? '',
-    total: meta?.['total time'] ?? '',
+    active: meta?.['prep time'] ?? meta?.['active time'] ?? '',
+    cook: meta?.['cook time'] ?? '',
+    total: meta?.['time required'] ?? meta?.['total time'] ?? '',
     source: meta?.source ?? '',
     extra,
   };
@@ -28,8 +31,9 @@ export function formToMeta(f) {
     tags: String(f.tags).split(',').map((t) => t.trim()).filter(Boolean),
     servings: /^\d+$/.test(servings) ? Number(servings) : servings,
     form: String(f.form ?? '').trim(),
-    'active time': String(f.active ?? '').trim(),
-    'total time': String(f.total ?? '').trim(),
+    'prep time': String(f.active ?? '').trim(),
+    'cook time': String(f.cook ?? '').trim(),
+    'time required': String(f.total ?? '').trim(),
     source: String(f.source ?? '').trim(),
   };
 }

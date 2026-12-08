@@ -7,6 +7,7 @@ describe('parseHash', () => {
     ['#/', { name: 'browse', params: {} }],
     ['#/new', { name: 'edit', slug: null, params: {} }],
     ['#/info', { name: 'info', params: {} }],
+    ['#/import', { name: 'import', params: {} }],
     ['#/r/kuchen', { name: 'recipe', slug: 'kuchen', params: {} }],
     ['#/r/kuchen/edit', { name: 'edit', slug: 'kuchen', params: {} }],
     ['#/r/kuchen/cook?servings=6&units=metric', { name: 'cook', slug: 'kuchen', params: { servings: '6', units: 'metric' } }],

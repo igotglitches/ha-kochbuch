@@ -3,7 +3,7 @@ import { formToMeta, insertAt, metaToForm, moveBlock, replaceSpan, timerToken } 
 
 describe('metadata form mapping', () => {
   it('round-trips and keeps unknown keys', () => {
-    const meta = { title: 'X', tags: ['a', 'b'], servings: 4, 'active time': '10 min', author: 'Oma' };
+    const meta = { title: 'X', tags: ['a', 'b'], servings: 4, 'prep time': '10 min', 'cook time': '1 h', author: 'Oma' };
     const form = metaToForm(meta);
     expect(form.tags).toBe('a, b');
     expect(form.extra).toEqual({ author: 'Oma' });
@@ -12,6 +12,15 @@ describe('metadata form mapping', () => {
     expect(back.servings).toBe(6);
     expect(back.author).toBe('Oma');
     expect(back.status).toBe('gesammelt');
+    expect(back['prep time']).toBe('10 min');
+    expect(back['cook time']).toBe('1 h');
+  });
+  it('migrates old time keys to the Cooklang standard keys', () => {
+    const back = formToMeta(metaToForm({ title: 'X', 'active time': '20 min', 'total time': '1 h' }));
+    expect(back['prep time']).toBe('20 min');
+    expect(back['time required']).toBe('1 h');
+    expect('active time' in back).toBe(false);
+    expect('total time' in back).toBe(false);
   });
   it('keeps non-numeric servings as text', () => {
     expect(formToMeta(metaToForm({ servings: '12 Stücke' })).servings).toBe('12 Stücke');
