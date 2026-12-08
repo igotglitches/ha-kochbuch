@@ -1,29 +1,43 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { STATUS_LABELS, allTags, filterRecipes } from '../lib/filter.js';
+  import { STATUS_LABELS, allTags, filterRecipes, loadFilter, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
-  const saved = JSON.parse(sessionStorage.getItem('browse-filter') || '{}');
-  let q = $state(saved.q ?? '');
-  let status = $state(saved.status ?? '');
-  let tag = $state(saved.tag ?? '');
+  const saved = loadFilter(sessionStorage.getItem('browse-filter'));
+  let q = $state(saved.q);
+  let statuses = $state(saved.statuses);
+  let tags = $state(saved.tags);
+  let open = $state(localStorage.getItem('browse-filter-open') === '1');
   let data = $state(null);
   let error = $state('');
   let busy = $state(false);
 
   const recipes = $derived(data?.recipes ?? []);
-  const shown = $derived(filterRecipes(recipes, { q, status, tag }));
-  const tags = $derived(allTags(recipes));
+  const shown = $derived(filterRecipes(recipes, { q, statuses, tags }));
+  const tagList = $derived(allTags(recipes));
+  const activeCount = $derived(statuses.length + tags.length);
+  const summary = $derived([...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags].join(', '));
 
   $effect(() => {
-    sessionStorage.setItem('browse-filter', JSON.stringify({ q, status, tag }));
+    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags }));
   });
+  $effect(() => {
+    localStorage.setItem('browse-filter-open', open ? '1' : '0');
+  });
+
+  function resetFilters() {
+    statuses = [];
+    tags = [];
+  }
 
   async function load() {
     try {
       data = await getJson('api/recipes');
       error = '';
+      // drop tags that no longer exist (e.g. after deleting a recipe)
+      const known = new Set(data.recipes.flatMap((r) => r.tags));
+      tags = tags.filter((t) => known.has(t));
     } catch (e) {
       error = e.message;
     }
@@ -49,20 +63,52 @@
 </TopBar>
 
 <div class="page">
-  <input class="search" type="search" bind:value={q} placeholder="Suchen: Titel, Zutat, Tag …" enterkeyhint="search" />
-
-  <div class="chips" role="group" aria-label="Status">
-    <button class="chip" class:active={!status} onclick={() => (status = '')}>Alle</button>
-    {#each Object.entries(STATUS_LABELS) as [key, label]}
-      <button class="chip" class:active={status === key} onclick={() => (status = status === key ? '' : key)}>{label}</button>
-    {/each}
+  <div class="search-row">
+    <input type="search" bind:value={q} placeholder="Suchen: Titel, Zutat, Tag …" enterkeyhint="search" />
+    {#if recipes.length}
+      <button class="filter-btn" class:on={activeCount > 0} aria-expanded={open} onclick={() => (open = !open)}>
+        Filter{#if activeCount}<span class="count-badge">{activeCount}</span>{/if}
+        <span class="chev" class:up={open} aria-hidden="true">▾</span>
+      </button>
+    {/if}
   </div>
-  {#if tags.length}
-    <div class="chips" role="group" aria-label="Tags">
-      {#each tags as t}
-        <button class="chip" class:active={tag === t} onclick={() => (tag = tag === t ? '' : t)}>#{t}</button>
-      {/each}
-    </div>
+
+  {#if open && recipes.length}
+    <section class="card filters" aria-label="Filter">
+      <fieldset>
+        <legend>Status <span class="muted">(eins davon)</span></legend>
+        <div class="checks">
+          {#each Object.entries(STATUS_LABELS) as [key, label]}
+            <label class="check">
+              <input type="checkbox" checked={statuses.includes(key)} onchange={() => (statuses = toggle(statuses, key))} />
+              <span class="badge s-{key}">{label}</span>
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+      {#if tagList.length}
+        <fieldset>
+          <legend>Tags <span class="muted">(alle davon)</span></legend>
+          <div class="checks">
+            {#each tagList as t}
+              <label class="check">
+                <input type="checkbox" checked={tags.includes(t)} onchange={() => (tags = toggle(tags, t))} />
+                <span>{t}</span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
+      <div class="filter-actions">
+        <button class="ghost link" onclick={resetFilters} disabled={!activeCount}>Zurücksetzen</button>
+        <button onclick={() => (open = false)}>Fertig</button>
+      </div>
+    </section>
+  {:else if activeCount}
+    <p class="active muted">
+      Filter: <b>{summary}</b>
+      <button class="ghost link" onclick={resetFilters}>Zurücksetzen</button>
+    </p>
   {/if}
 
   {#if error}
@@ -94,7 +140,26 @@
 {/if}
 
 <style>
-  .search { margin-bottom: 10px; }
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .search-row input { flex: 1; }
+  .filter-btn { flex: none; border: 1px solid var(--line); background: var(--card); }
+  .filter-btn.on { border-color: var(--accent); color: var(--accent); }
+  .count-badge {
+    min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font-size: 0.8rem;
+    background: var(--accent); color: var(--on-accent); display: inline-grid; place-items: center;
+  }
+  .chev { transition: transform 0.15s; }
+  .chev.up { transform: rotate(180deg); }
+  .filters { margin-bottom: 12px; }
+  fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+  legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+  legend .muted { font-weight: 400; font-size: 0.85rem; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .check input { width: 22px; height: 22px; min-height: 22px; flex: none; accent-color: var(--accent); }
+  .filter-actions { display: flex; justify-content: space-between; align-items: center; }
+  .link { min-height: 40px; padding: 0 8px; color: var(--accent); }
+  .active { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 8px; font-size: 0.9rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
   .count { font-size: 0.85rem; margin: 4px 0 8px; }
   .empty { text-align: center; padding: 28px 16px; margin-top: 16px; }

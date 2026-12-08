@@ -91,7 +91,7 @@
     <h1>{recipe.title}</h1>
     <div class="meta">
       <span class="badge s-{recipe.status}">{STATUS_LABELS[recipe.status] ?? recipe.status}</span>
-      {#each recipe.tags as t}<span class="tag">#{t}</span>{/each}
+      {#each recipe.tags as t}<span class="tag">{t}</span>{/each}
     </div>
     {#if recipe.times.active_label || recipe.times.total_label}
       <p class="times">
@@ -202,7 +202,7 @@
   h1 { margin: 8px 0; font-size: 1.7rem; }
   h2 { font-size: 1.25rem; margin: 28px 0 10px; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .tag { font-size: 0.85rem; color: var(--muted); }
+  .tag { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
   .times { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 4px; }
   .source { font-size: 0.9rem; overflow-wrap: anywhere; }
   .cook { width: 100%; margin: 16px 0; min-height: 56px; font-size: 1.1rem; }

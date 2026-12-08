@@ -12,12 +12,17 @@ export function fold(s) {
     .normalize('NFKD').replace(/[̀-ͯ]/g, '');
 }
 
-/** Filter recipe summaries by free text (title, tags, ingredients), status and tag. */
-export function filterRecipes(recipes, { q = '', status = '', tag = '' } = {}) {
+/**
+ * Filter recipe summaries.
+ * - q: free text over title, tags and ingredients (every word must match)
+ * - statuses: recipe must have ONE of them (empty = all)
+ * - tags: recipe must have ALL of them (empty = all)
+ */
+export function filterRecipes(recipes, { q = '', statuses = [], tags = [] } = {}) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   return recipes
-    .filter((r) => !status || r.status === status)
-    .filter((r) => !tag || r.tags.includes(tag))
+    .filter((r) => !statuses.length || statuses.includes(r.status))
+    .filter((r) => tags.every((t) => r.tags.includes(t)))
     .filter((r) => {
       if (!words.length) return true;
       const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));
@@ -26,10 +31,29 @@ export function filterRecipes(recipes, { q = '', status = '', tag = '' } = {}) {
     .sort((a, b) => a.title.localeCompare(b.title, 'de'));
 }
 
+/** Restore saved filter state; tolerates older or broken formats. */
+export function loadFilter(json) {
+  let raw = {};
+  try {
+    raw = JSON.parse(json || '{}') || {};
+  } catch {
+    raw = {};
+  }
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+  return {
+    q: typeof raw.q === 'string' ? raw.q : '',
+    statuses: list(raw.statuses),
+    tags: list(raw.tags),
+  };
+}
+
+export function toggle(list, value) {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+/** All tags, alphabetically (a checkbox list is scanned, not ranked). */
 export function allTags(recipes) {
-  const counts = new Map();
-  for (const r of recipes) for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de')).map(([t]) => t);
+  return [...new Set(recipes.flatMap((r) => r.tags))].sort((a, b) => a.localeCompare(b, 'de'));
 }
 
 export function formatMinutes(m) {

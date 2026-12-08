@@ -101,21 +101,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 label.field { display: block; margin-bottom: 12px; }
 label.field > span { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
 
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
-.chips::-webkit-scrollbar { display: none; }
-.chip {
-  flex: none;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  font-weight: 500;
-  font-size: 0.9rem;
-}
-.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-
 .segmented { display: inline-flex; background: var(--card-2); border-radius: 12px; padding: 3px; }
 .segmented button { min-height: 40px; background: transparent; font-weight: 500; }
 .segmented button.active { background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.15); }

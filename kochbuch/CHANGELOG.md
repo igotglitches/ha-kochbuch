@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Stöbern: Filter jetzt als aufklappbarer Bereich mit Checkboxen statt seitlich scrollender Bänder (funktioniert auch mit der Maus). Mehrere Status (eins davon) und mehrere Tags (alle davon) kombinierbar.
+- Tags ohne #-Zeichen.
+
 ## 0.2.1
 
 - Add-on beendet sich beim Stoppen/Aktualisieren sauber (keine Supervisor-Warnung „did not handle SIGTERM“ mehr).

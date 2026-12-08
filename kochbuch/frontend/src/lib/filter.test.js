@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allTags, filterRecipes, fold, formatMinutes, formatServings } from './filter.js';
+import { allTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'] },
@@ -17,16 +17,33 @@ describe('filterRecipes', () => {
     expect(filterRecipes(R, { q: 'mehl süß' }).length).toBe(2);
     expect(filterRecipes(R, { q: 'kuchen mehl' }).length).toBe(2);
   });
-  it('filters by status and tag', () => {
-    expect(filterRecipes(R, { status: 'bewährt' }).map((r) => r.title)).toEqual(['Pfannkuchen']);
-    expect(filterRecipes(R, { tag: 'süß' }).length).toBe(2);
-    expect(filterRecipes(R, { tag: 'süß', status: 'standard' }).map((r) => r.title)).toEqual(['Apfelkuchen']);
+  it('statuses: any of them', () => {
+    expect(filterRecipes(R, { statuses: ['bewährt'] }).map((r) => r.title)).toEqual(['Pfannkuchen']);
+    expect(filterRecipes(R, { statuses: ['bewährt', 'standard'] }).map((r) => r.title)).toEqual(['Apfelkuchen', 'Pfannkuchen']);
+  });
+  it('tags: all of them', () => {
+    expect(filterRecipes(R, { tags: ['süß'] }).length).toBe(2);
+    expect(filterRecipes(R, { tags: ['süß', 'schnell'] }).map((r) => r.title)).toEqual(['Pfannkuchen']);
+    expect(filterRecipes(R, { tags: ['süß', 'suppe'] })).toEqual([]);
+  });
+  it('combines statuses and tags', () => {
+    expect(filterRecipes(R, { tags: ['süß'], statuses: ['standard'] }).map((r) => r.title)).toEqual(['Apfelkuchen']);
   });
 });
 
 describe('helpers', () => {
   it('folds umlauts', () => expect(fold('Grüße Öl')).toBe('gruesse oel'));
-  it('orders tags by frequency', () => expect(allTags(R)).toEqual(['süß', 'backen', 'herzhaft', 'schnell', 'suppe']));
+  it('lists tags alphabetically', () => expect(allTags(R)).toEqual(['backen', 'herzhaft', 'schnell', 'suppe', 'süß']));
+  it('toggles list values', () => {
+    expect(toggle(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggle(['a', 'b'], 'a')).toEqual(['b']);
+  });
+  it('loads saved filters, also old or broken ones', () => {
+    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"]}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'] });
+    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [] });
+    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [] });
+    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [] });
+  });
   it('formats minutes', () => {
     expect(formatMinutes(45)).toBe('45 Min.');
     expect(formatMinutes(75)).toBe('1 Std. 15 Min.');
