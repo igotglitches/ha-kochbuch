@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY_TIME, TIME_STEPS, allTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
+import { ANY_TIME, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
@@ -30,6 +30,30 @@ describe('filterRecipes', () => {
     expect(filterRecipes(R, { maxMinutes: 30 }).map((r) => r.title)).toEqual(['Pfannkuchen']);
     expect(filterRecipes(R, { maxMinutes: 60 }).map((r) => r.title)).toEqual(['Kartoffelsuppe', 'Pfannkuchen']);
     expect(filterRecipes(R, { maxMinutes: null }).length).toBe(3);
+  });
+  it('tag groups: one of within a group, all across groups', () => {
+    const recipes = [
+      { title: 'Hähnchen Ofen', status: 'gesammelt', tags: ['Geflügel', 'Ofen'] },
+      { title: 'Forelle Ofen', status: 'gesammelt', tags: ['Fisch', 'Ofen'] },
+      { title: 'Fisch Pfanne', status: 'gesammelt', tags: ['Fisch'] },
+      { title: 'Nudeln', status: 'gesammelt', tags: ['Nudeln', 'vegetarisch'] },
+    ];
+    const tagGroups = [
+      { name: 'Hauptzutat', tags: ['Geflügel', 'Fisch', 'vegetarisch'] },
+      { name: 'Zubereitung', tags: ['Ofen'] },
+    ];
+    const titles = (tags) => filterRecipes(recipes, { tags, tagGroups }).map((r) => r.title);
+    expect(titles(['Geflügel', 'Fisch'])).toEqual(['Fisch Pfanne', 'Forelle Ofen', 'Hähnchen Ofen']);
+    expect(titles(['Geflügel', 'Fisch', 'Ofen'])).toEqual(['Forelle Ofen', 'Hähnchen Ofen']);
+    expect(titles(['Nudeln', 'Fisch'])).toEqual([]); // ungrouped tag is still required
+  });
+  it('groups tags, unknown ones under Weitere', () => {
+    const groups = [{ name: 'Art', tags: ['Suppe', 'Eintopf'] }, { name: 'Küche', tags: ['Italienisch'] }];
+    expect(groupTags(groups, ['Suppe', 'Hauptsammlung', 'Alt'])).toEqual([
+      { name: 'Art', tags: ['Suppe'] },
+      { name: OTHER_GROUP, tags: ['Alt', 'Hauptsammlung'] },
+    ]);
+    expect(groupTags(groups, [], { includeUnused: true })).toEqual(groups);
   });
   it('combines statuses and tags', () => {
     expect(filterRecipes(R, { tags: ['süß'], statuses: ['standard'] }).map((r) => r.title)).toEqual(['Apfelkuchen']);

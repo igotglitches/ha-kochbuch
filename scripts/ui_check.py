@@ -87,7 +87,7 @@ def main(out: Path):
                 expect(page.get_by_text("1 Rezept")).to_be_visible()
                 page.get_by_placeholder("Suchen").fill("")
 
-                # filter panel: statuses = any of, tags = all of
+                # filter panel: statuses = any of, tags grouped (one of per group, groups combined)
                 page.get_by_role("button", name="Filter").click()
                 # time slider: 45 min (step 2) -> Pfannkuchen (45) and Pancakes (20); Suppe 55, Kuchen 100
                 slider = page.get_by_label("Maximale Gesamtzeit")
@@ -102,8 +102,12 @@ def main(out: Path):
                 expect(page.locator(".time-value")).to_have_text("beliebig")
                 page.get_by_label("vegetarisch", exact=True).check()
                 expect(page.get_by_text("4 Rezepte")).to_be_visible()
-                page.get_by_label("Suppe", exact=True).check()  # tags: all of
+                page.get_by_label("Suppe", exact=True).check()  # across groups: all of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
+                page.get_by_label("Frühstück", exact=True).check()  # within group "Art": one of
+                expect(page.get_by_text("2 Rezepte")).to_be_visible()
+                expect(page.locator("legend", has_text="Hauptzutat")).to_be_visible()
+                page.get_by_label("Frühstück", exact=True).uncheck()
                 page.get_by_label("Suppe", exact=True).uncheck()
                 page.get_by_label("Standard").check()  # statuses: any of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
@@ -163,8 +167,16 @@ def main(out: Path):
                     expect(page.locator("textarea.raw")).to_have_value(
                         "---\ntitle: Testbrot\nstatus: gesammelt\n---\n\nVerrühre alles. @Weizenmehl{500%g}\n")
                     page.get_by_role("button", name="Formular").click()
+                    # tag picker: grouped checkboxes (also unused tags) plus free input
+                    page.get_by_label("Brot & Teig", exact=True).check()
+                    page.get_by_label("Weitere Tags").fill("Sommer, Grillen")
+                    page.get_by_label("Weitere Tags").press("Enter")
+                    expect(page.get_by_label("Grillen", exact=True)).to_be_checked()
+                    shot("06b-editor-tags")
                     page.get_by_role("button", name="Speichern").click()
                     expect(page.get_by_role("heading", name="Testbrot", level=1)).to_be_visible()
+                    for t in ("Brot & Teig", "Sommer", "Grillen"):
+                        expect(page.get_by_text(t, exact=True)).to_be_visible()
                     expect(page.get_by_text("500 g").first).to_be_visible()
                     shot("07-saved")
 

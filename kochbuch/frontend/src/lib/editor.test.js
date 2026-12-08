@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formToMeta, insertAt, metaToForm, moveBlock, replaceSpan, timerToken } from './editor.js';
+import { formToMeta, insertAt, metaToForm, moveBlock, parseTagInput, replaceSpan, timerToken } from './editor.js';
 
 describe('metadata form mapping', () => {
   it('round-trips and keeps unknown keys', () => {
     const meta = { title: 'X', tags: ['a', 'b'], servings: 4, 'prep time': '10 min', 'cook time': '1 h', author: 'Oma' };
     const form = metaToForm(meta);
-    expect(form.tags).toBe('a, b');
+    expect(form.tags).toEqual(['a', 'b']);
     expect(form.extra).toEqual({ author: 'Oma' });
-    const back = formToMeta({ ...form, tags: 'a, b , ,c', servings: '6' });
+    const back = formToMeta({ ...form, tags: ['a', 'b ', '', 'c', 'a'], servings: '6' });
     expect(back.tags).toEqual(['a', 'b', 'c']);
     expect(back.servings).toBe(6);
     expect(back.author).toBe('Oma');
@@ -21,6 +21,10 @@ describe('metadata form mapping', () => {
     expect(back['time required']).toBe('1 h');
     expect('active time' in back).toBe(false);
     expect('total time' in back).toBe(false);
+  });
+  it('accepts tags written as text in old files', () => {
+    expect(metaToForm({ tags: 'x, y' }).tags).toEqual(['x', 'y']);
+    expect(parseTagInput(' Sommer, , Grillen ')).toEqual(['Sommer', 'Grillen']);
   });
   it('keeps non-numeric servings as text', () => {
     expect(formToMeta(metaToForm({ servings: '12 Stücke' })).servings).toBe('12 Stücke');

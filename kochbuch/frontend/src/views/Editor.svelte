@@ -5,6 +5,7 @@
   import { recipeHash } from '../lib/routes.js';
   import { navigate } from '../lib/router.svelte.js';
   import BlockEditor from '../components/BlockEditor.svelte';
+  import TagPicker from '../components/TagPicker.svelte';
   import TopBar from '../components/TopBar.svelte';
 
   let { slug = null } = $props();
@@ -18,6 +19,8 @@
   let rawText = $state('');
   let form = $state(metaToForm({}));
   let blocks = $state(withIds([{ type: 'step', text: '' }]));
+  let tagInfo = $state({ tag_groups: [], tags: [] });
+  getJson('api/tags').then((t) => (tagInfo = t)).catch(() => {});
 
   const back = $derived(slug ? recipeHash(slug) : '#/');
   const stepNumbers = $derived.by(() => {
@@ -138,7 +141,10 @@
           </label>
           <label class="field"><span>Portionen</span><input bind:value={form.servings} placeholder="4" /></label>
         </div>
-        <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={form.tags} placeholder="z. B. vegetarisch, Ofen" /></label>
+        <div class="field">
+          <span class="field-label">Tags</span>
+          <TagPicker bind:selected={form.tags} groups={tagInfo.tag_groups} known={tagInfo.tags} />
+        </div>
         <div class="row">
           <label class="field"><span>Arbeitszeit</span><input bind:value={form.active} placeholder="20 min" /></label>
           <label class="field"><span>Koch-/Backzeit</span><input bind:value={form.cook} placeholder="45 min" /></label>
@@ -177,6 +183,8 @@
 </div>
 
 <style>
+  .field-label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  .field { margin-bottom: 12px; }
   .mode { display: flex; justify-content: center; margin-bottom: 14px; }
   h2 { font-size: 1.2rem; margin: 24px 0 10px; }
   .small { font-size: 0.85rem; }

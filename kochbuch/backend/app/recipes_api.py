@@ -13,6 +13,7 @@ from . import cooklang
 from .samples import SAMPLES
 from .scaling import format_duration, has_imperial, recipe_times, scale_recipe, timer_minutes
 from .store import STATUSES, NotFound, RecipeStore, normalize_meta, slugify
+from .tags import load_tag_groups
 
 MAX_PHOTO_BYTES = 25 * 1024 * 1024
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
@@ -63,7 +64,12 @@ def build_router(store: RecipeStore) -> APIRouter:
 
     @r.get("/recipes")
     def list_recipes() -> dict:
-        return {"recipes": store.summaries(), "statuses": STATUSES}
+        return {"recipes": store.summaries(), "statuses": STATUSES, "tag_groups": load_tag_groups(store.root)}
+
+    @r.get("/tags")
+    def tags() -> dict:
+        used = sorted({t for s in store.summaries() for t in s["tags"]})
+        return {"tag_groups": load_tag_groups(store.root), "tags": used}
 
     @r.get("/recipes/{slug}")
     def get_recipe(slug: str, servings: float | None = None, form: str | None = None,

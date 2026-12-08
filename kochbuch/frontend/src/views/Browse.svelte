@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, loadFilter, timeStepLabel, toggle } from '../lib/filter.js';
+  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, groupTags, loadFilter, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -16,8 +16,8 @@
 
   const recipes = $derived(data?.recipes ?? []);
   const maxMinutes = $derived(TIME_STEPS[timeStep]);
-  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes }));
-  const tagList = $derived(allTags(recipes));
+  const tagGroups = $derived(groupTags(data?.tag_groups ?? [], allTags(recipes)));
+  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes, tagGroups }));
   const timeActive = $derived(timeStep !== ANY_TIME);
   const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0));
   const summary = $derived(
@@ -112,18 +112,21 @@
           {/each}
         </div>
       </fieldset>
-      {#if tagList.length}
-        <fieldset>
-          <legend>Tags <span class="muted">(alle davon)</span></legend>
-          <div class="checks">
-            {#each tagList as t}
-              <label class="check">
-                <input type="checkbox" checked={tags.includes(t)} onchange={() => (tags = toggle(tags, t))} />
-                <span>{t}</span>
-              </label>
-            {/each}
-          </div>
-        </fieldset>
+      {#if tagGroups.length}
+        <p class="muted hint group-hint">Innerhalb einer Gruppe genügt einer der Haken, die Gruppen werden kombiniert.</p>
+        {#each tagGroups as group (group.name)}
+          <fieldset>
+            <legend>{group.name}</legend>
+            <div class="checks">
+              {#each group.tags as t (t)}
+                <label class="check">
+                  <input type="checkbox" checked={tags.includes(t)} onchange={() => (tags = toggle(tags, t))} />
+                  <span>{t}</span>
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {/each}
       {/if}
       <div class="filter-actions">
         <button class="ghost link" onclick={resetFilters} disabled={!activeCount}>Zurücksetzen</button>
@@ -189,6 +192,7 @@
   .ticks span:last-child { text-align: right; }
   .ticks .on { color: var(--accent); font-weight: 700; }
   .hint { font-size: 0.8rem; margin: 6px 0 0; }
+  .group-hint { margin: 0 0 8px; }
   fieldset { border: 0; padding: 0; margin: 0 0 12px; }
   legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
   legend .muted { font-weight: 400; font-size: 0.85rem; }

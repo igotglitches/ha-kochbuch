@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.6
+
+- Tags in Gruppen (Art, Hauptzutat, Küche, Zubereitung; nicht zugeordnete unter „Weitere“).
+- Filter: innerhalb einer Gruppe genügt einer der Haken (z. B. Geflügel oder Fisch), die Gruppen werden kombiniert (… und Ofen).
+- Editor: Tags per Haken in denselben Gruppen statt Kommaliste; eigene Tags weiter über ein Eingabefeld.
+
 ## 0.2.5
 
 - Krümmungsstetige Ecken (Superellipse, „Squircle“) für Karten, Knöpfe, Eingabefelder und Dialoge – nativ in Chrome/Edge, per Maske gleicher Kontur in Safari/iPhone.

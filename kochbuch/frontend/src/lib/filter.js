@@ -27,19 +27,46 @@ export function timeStepLabel(step) {
 // Short labels under the slider
 export const TIME_TICKS = ['15', '30', '45', '1h', '1½h', '2h', '3h', '∞'];
 
+export const OTHER_GROUP = 'Weitere';
+
+/**
+ * Arrange tags in the configured groups; tags in no group go to "Weitere".
+ * includeUnused: also list configured tags no recipe uses yet (editor).
+ */
+export function groupTags(groups, presentTags, { includeUnused = false } = {}) {
+  const present = new Set(presentTags);
+  const grouped = new Set();
+  const out = [];
+  for (const g of groups || []) {
+    for (const t of g.tags) grouped.add(t);
+    const tags = includeUnused ? [...g.tags] : g.tags.filter((t) => present.has(t));
+    if (tags.length) out.push({ name: g.name, tags });
+  }
+  const rest = [...present].filter((t) => !grouped.has(t)).sort((a, b) => a.localeCompare(b, 'de'));
+  if (rest.length) out.push({ name: OTHER_GROUP, tags: rest });
+  return out;
+}
+
 /**
  * Filter recipe summaries.
  * - q: free text over title, tags and ingredients (every word must match)
  * - statuses: recipe must have ONE of them (empty = all)
- * - tags: recipe must have ALL of them (empty = all)
+ * - tags: with tagGroups: in each group ONE of the selected tags, across groups ALL
+ *         (faceted search); without tagGroups: ALL selected tags
  * - maxMinutes: total time at most this (recipes without time are hidden); null = any
  */
-export function filterRecipes(recipes, { q = '', statuses = [], tags = [], maxMinutes = null } = {}) {
+export function filterRecipes(recipes, { q = '', statuses = [], tags = [], maxMinutes = null, tagGroups = null } = {}) {
   const words = fold(q).split(/\s+/).filter(Boolean);
+  const selected = new Set(tags);
+  const inGroup = new Set((tagGroups || []).flatMap((g) => g.tags));
+  const facets = [
+    ...(tagGroups || []).map((g) => g.tags.filter((t) => selected.has(t))).filter((f) => f.length),
+    ...tags.filter((t) => !inGroup.has(t)).map((t) => [t]), // ungrouped: each required
+  ];
   return recipes
     .filter((r) => maxMinutes === null || (r.total_minutes != null && r.total_minutes <= maxMinutes))
     .filter((r) => !statuses.length || statuses.includes(r.status))
-    .filter((r) => tags.every((t) => r.tags.includes(t)))
+    .filter((r) => facets.every((facet) => facet.some((t) => r.tags.includes(t))))
     .filter((r) => {
       if (!words.length) return true;
       const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));

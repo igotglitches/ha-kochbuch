@@ -31,6 +31,7 @@ def test_create_list_get(client):
     assert slug == "griessbrei"
     listing = client.get("/api/recipes").json()
     assert listing["statuses"] == ["gesammelt", "ausprobiert", "bewährt", "standard"]
+    assert [g["name"] for g in listing["tag_groups"]] == ["Art", "Hauptzutat", "Küche", "Zubereitung"]
     card = listing["recipes"][0]
     assert card["title"] == "Grießbrei" and card["active_minutes"] == 10 and card["total_minutes"] == 15  # legacy keys
     assert card["ingredients"] == ["Grieß", "Milch"]
@@ -215,3 +216,20 @@ def test_legacy_time_keys_still_work(client):
     client.post("/api/recipes", json={"source": src})
     card = client.get("/api/recipes").json()["recipes"][0]
     assert (card["active_minutes"], card["total_minutes"]) == (10, 60)
+
+
+def test_tags_endpoint_lists_groups_and_used_tags(client):
+    client.post("/api/recipes", json={"source": SRC})
+    body = client.get("/api/tags").json()
+    assert body["tags"] == ["süß"]
+    assert body["tag_groups"][1]["name"] == "Hauptzutat"
+
+
+def test_tag_groups_from_settings_file(client, tmp_path):
+    from app.tags import DEFAULT_TAG_GROUPS
+    (tmp_path / "settings.json").write_text('{"tag_groups": [{"name": "Saison", "tags": ["Sommer"]}]}', encoding="utf-8")
+    assert client.get("/api/recipes").json()["tag_groups"] == [{"name": "Saison", "tags": ["Sommer"]}]
+    (tmp_path / "settings.json").write_text('{"tag_groups": "kaputt"}', encoding="utf-8")
+    assert client.get("/api/recipes").json()["tag_groups"] == DEFAULT_TAG_GROUPS
+    (tmp_path / "settings.json").write_text("kein json", encoding="utf-8")
+    assert client.get("/api/recipes").json()["tag_groups"] == DEFAULT_TAG_GROUPS

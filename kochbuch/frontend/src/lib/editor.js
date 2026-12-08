@@ -11,7 +11,7 @@ export function metaToForm(meta = {}) {
   return {
     title: meta?.title ?? '',
     status: meta?.status ?? 'gesammelt',
-    tags: Array.isArray(tags) ? tags.join(', ') : (tags ?? ''),
+    tags: Array.isArray(tags) ? tags.map(String) : String(tags ?? '').split(',').map((t) => t.trim()).filter(Boolean),
     servings: meta?.servings ?? '',
     form: meta?.form ?? '',
     active: meta?.['prep time'] ?? meta?.['active time'] ?? '',
@@ -28,7 +28,7 @@ export function formToMeta(f) {
     ...f.extra,
     title: String(f.title).trim(),
     status: f.status || 'gesammelt',
-    tags: String(f.tags).split(',').map((t) => t.trim()).filter(Boolean),
+    tags: [...new Set((f.tags || []).map((t) => String(t).trim()).filter(Boolean))],
     servings: /^\d+$/.test(servings) ? Number(servings) : servings,
     form: String(f.form ?? '').trim(),
     'prep time': String(f.active ?? '').trim(),
@@ -36,6 +36,11 @@ export function formToMeta(f) {
     'time required': String(f.total ?? '').trim(),
     source: String(f.source ?? '').trim(),
   };
+}
+
+/** Split "a, b ,c" into tags. */
+export function parseTagInput(text) {
+  return String(text || '').split(',').map((t) => t.trim()).filter(Boolean);
 }
 
 /** Insert `token` into `text` at `pos`, adding spaces where needed. */
