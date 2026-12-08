@@ -138,7 +138,7 @@
           </label>
           <label class="field"><span>Portionen</span><input bind:value={form.servings} placeholder="4" /></label>
         </div>
-        <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={form.tags} placeholder="kuchen, backen" /></label>
+        <label class="field"><span>Tags (mit Komma getrennt)</span><input bind:value={form.tags} placeholder="z. B. vegetarisch, Ofen" /></label>
         <div class="row">
           <label class="field"><span>Arbeitszeit</span><input bind:value={form.active} placeholder="20 min" /></label>
           <label class="field"><span>Koch-/Backzeit</span><input bind:value={form.cook} placeholder="45 min" /></label>

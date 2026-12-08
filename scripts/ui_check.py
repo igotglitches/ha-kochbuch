@@ -1,7 +1,8 @@
 """Local UI smoke test behind a simulated ingress prefix (dev tool, not run in CI).
 
 Usage:  .venv/Scripts/python scripts/ui_check.py <screenshot-dir>
-Needs:  pip install playwright && python -m playwright install chromium
+        KB_BROWSER=webkit ... runs the same flow in WebKit (Safari engine, like the iPhone).
+Needs:  pip install playwright && python -m playwright install chromium webkit
 Starts the app with a temporary data dir under /api/hassio_ingress/test/,
 clicks through the main flows in an iPhone-sized viewport (light + dark)
 and writes screenshots. Fails on JS console errors or failed requests.
@@ -62,7 +63,8 @@ def main(out: Path):
         base = f"http://127.0.0.1:{port}{PREFIX}/"
         problems = []
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            engine = os.environ.get("KB_BROWSER", "chromium")  # chromium = PC, webkit = iPhone/Safari
+            browser = getattr(p, engine).launch()
             for scheme in ("light", "dark"):
                 ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                           is_mobile=True, has_touch=True, color_scheme=scheme, locale="de-DE")

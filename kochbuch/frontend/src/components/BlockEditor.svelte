@@ -128,7 +128,7 @@
       <button type="button" onclick={() => timerDialog.open()}>+ Zeit</button>
     </div>
     {#if block.text.trim()}
-      <div class="preview">
+      <div class="preview sq">
         <span class="label">Vorschau – tippe auf eine Zutat, um sie zu ändern</span>
         <p><StepText {items} onIngredient={editIngredient} /></p>
       </div>
@@ -141,13 +141,13 @@
 
 <style>
   .block { margin-bottom: 12px; }
-  .block.section { border-left: 4px solid var(--accent); }
+  .block.section { background: var(--accent-soft); }
   .block.note { background: var(--card-2); }
   .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
   .head select { width: auto; font-weight: 600; }
   .tools { margin-left: auto; display: flex; }
   .left { justify-content: flex-start; margin-top: 8px; }
-  .preview { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+  .preview { margin-top: 10px; padding: 10px 14px; --r: 20px; background: var(--bg); }
   .preview p { margin: 4px 0 0; line-height: 1.7; }
   .label { font-size: 0.75rem; color: var(--muted); }
 </style>

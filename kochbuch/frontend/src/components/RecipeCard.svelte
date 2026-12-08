@@ -8,7 +8,7 @@
   const hue = $derived([...recipe.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
 </script>
 
-<a class="card-link" href={recipeHash(recipe.slug)}>
+<a class="card-link sq-card" href={recipeHash(recipe.slug)}>
   <div class="photo" style:--hue={hue}>
     {#if img}<img src={img} alt="" loading="lazy" />{:else}<span aria-hidden="true">🍲</span>{/if}
   </div>
@@ -30,8 +30,7 @@
 <style>
   .card-link {
     display: flex; flex-direction: column; text-decoration: none; color: inherit;
-    background: var(--card); border-radius: var(--radius); overflow: hidden;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+    background: var(--card); overflow: hidden;
   }
   .photo {
     aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 3rem;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+
+- Krümmungsstetige Ecken (Superellipse, „Squircle“) für Karten, Knöpfe, Eingabefelder und Dialoge – nativ in Chrome/Edge, per Maske gleicher Kontur in Safari/iPhone.
+- Flächige Optik: Karten ohne Schatten, Eingabe- und Auswahlfelder gefüllt statt umrandet, einheitliche Auswahlfelder auch in Safari.
+
 ## 0.2.4
 
 - Filter: Schieber für die Gesamtzeit in groben Stufen (15, 30, 45 Min., 1, 1½, 2, 3 Std., beliebig).

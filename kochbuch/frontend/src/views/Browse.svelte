@@ -169,8 +169,8 @@
 <style>
   .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .search-row input { flex: 1; }
-  .filter-btn { flex: none; border: 1px solid var(--line); background: var(--card); }
-  .filter-btn.on { border-color: var(--accent); color: var(--accent); }
+  .filter-btn { flex: none; background: var(--field); }
+  .filter-btn.on { background: var(--accent-soft); color: var(--accent); }
   .count-badge {
     min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font-size: 0.8rem;
     background: var(--accent); color: var(--on-accent); display: inline-grid; place-items: center;
@@ -181,7 +181,7 @@
   .time-value { color: var(--accent); }
   .time-slider { width: 100%; padding: 0; border: 0; min-height: 44px; background: transparent; accent-color: var(--accent); }
   .time-slider:focus { outline: none; }
-  .time-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .time-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 14px; }
   .ticks span { white-space: nowrap; }
   .ticks { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); margin: -6px 2px 0; }
   .ticks span { width: 2.2em; text-align: center; }

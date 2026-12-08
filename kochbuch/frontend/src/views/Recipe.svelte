@@ -186,7 +186,7 @@
         {#if block.type === 'section'}
           <h3 class="section">{block.name}</h3>
         {:else if block.type === 'note'}
-          <aside class="note">💡 {block.text}</aside>
+          <aside class="note sq">💡 {block.text}</aside>
         {:else}
           <div class="step">
             <span class="num">{block.number}</span>
@@ -242,6 +242,6 @@
     flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
     background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.9rem;
   }
-  .note { background: var(--card-2); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
+  .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
 </style>

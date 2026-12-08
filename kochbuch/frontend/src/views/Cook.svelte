@@ -93,7 +93,7 @@
       </div>
     {:else}
       {#if stepIngredients.length}
-        <ul class="ings">
+        <ul class="ings sq-card">
           {#each stepIngredients as ing}
             <li><b>{ing.quantity}</b> {ing.name}{#if ing.note}<span class="muted">, {ing.note}</span>{/if}</li>
           {/each}
@@ -133,7 +133,7 @@
   main { flex: 1; overflow-y: auto; padding: 20px 20px 12px; max-width: 820px; width: 100%; margin: 0 auto; }
   .ings {
     list-style: none; padding: 12px 16px; margin: 0 0 20px; background: var(--card);
-    border-radius: var(--radius); font-size: calc(var(--step-size) * 0.72);
+    font-size: calc(var(--step-size) * 0.72);
   }
   .ings li { padding: 4px 0; }
   .ings b { color: var(--accent); }
