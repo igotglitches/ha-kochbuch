@@ -1,5 +1,5 @@
 <script>
-  import { apiUrl } from '../lib/api.js';
+  import { postForm } from '../lib/api.js';
   import { recipeHash } from '../lib/routes.js';
   import TopBar from '../components/TopBar.svelte';
 
@@ -35,9 +35,7 @@
     try {
       const form = new FormData();
       for (const f of files) form.append('files', f, f.name);
-      const res = await fetch(apiUrl(`api/import?overwrite=${overwrite}`), { method: 'POST', body: form });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      results = (await res.json()).results;
+      results = (await postForm(`api/import?overwrite=${overwrite}`, form)).results;
       files = [];
       input.value = '';
     } catch (e) {

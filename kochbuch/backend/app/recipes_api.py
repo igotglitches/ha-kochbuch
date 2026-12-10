@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from . import cooklang
+from .pins import Pins
 from .samples import SAMPLES
 from .scaling import format_duration, has_imperial, recipe_times, scale_recipe, timer_minutes
 from .store import STATUSES, NotFound, RecipeStore, normalize_meta, slugify
@@ -59,12 +60,45 @@ class IngredientToken(BaseModel):
 def build_router(store: RecipeStore) -> APIRouter:
     r = APIRouter(prefix="/api")
 
+    pins = Pins(store.root)
+
     def not_found(slug: str) -> HTTPException:
         return HTTPException(404, f"Rezept „{slug}“ nicht gefunden.")
 
+    def exists(slug: str) -> bool:
+        try:
+            return store.exists(slug)
+        except NotFound:  # invalid slug
+            return False
+
+    def existing_pins() -> list[str]:
+        return [s for s in pins.load() if exists(s)]
+
     @r.get("/recipes")
     def list_recipes() -> dict:
-        return {"recipes": store.summaries(), "statuses": STATUSES, "tag_groups": load_tag_groups(store.root)}
+        return {"recipes": store.summaries(), "statuses": STATUSES, "tag_groups": load_tag_groups(store.root),
+                "pinned": existing_pins()}
+
+    @r.get("/pins")
+    def get_pins() -> dict:
+        return {"pinned": existing_pins()}
+
+    @r.put("/pins/{slug}")
+    def pin(slug: str) -> dict:
+        if not exists(slug):
+            raise not_found(slug)
+        pins.add(slug)
+        return {"pinned": existing_pins()}
+
+    @r.delete("/pins/{slug}")
+    def unpin(slug: str) -> dict:
+        pins.remove(slug)
+        return {"pinned": existing_pins()}
+
+    @r.delete("/pins")
+    def clear_pins() -> dict:
+        pins.clear()
+        return {"pinned": []}
 
     @r.get("/tags")
     def tags() -> dict:

@@ -233,3 +233,28 @@ def test_tag_groups_from_settings_file(client, tmp_path):
     assert client.get("/api/recipes").json()["tag_groups"] == DEFAULT_TAG_GROUPS
     (tmp_path / "settings.json").write_text("kein json", encoding="utf-8")
     assert client.get("/api/recipes").json()["tag_groups"] == DEFAULT_TAG_GROUPS
+
+
+def test_pins_are_shared_ordered_and_clearable(client, tmp_path):
+    a = client.post("/api/recipes", json={"source": SRC}).json()["slug"]
+    b = client.post("/api/recipes", json={"source": SRC.replace("Grießbrei", "Milchreis")}).json()["slug"]
+    assert client.get("/api/recipes").json()["pinned"] == []
+    client.put(f"/api/pins/{b}")
+    client.put(f"/api/pins/{a}")
+    assert client.put(f"/api/pins/{b}").json()["pinned"] == [b, a]  # no duplicates, order kept
+    assert client.get("/api/recipes").json()["pinned"] == [b, a]
+    assert client.put("/api/pins/gibt-es-nicht").status_code == 404
+    assert client.put("/api/pins/..%2Fx").status_code == 404
+    assert client.delete(f"/api/pins/{b}").json()["pinned"] == [a]
+    client.delete(f"/api/recipes/{a}")  # deleted recipes drop out of the list
+    assert client.get("/api/pins").json()["pinned"] == []
+    client.put(f"/api/pins/{b}")
+    assert client.delete("/api/pins").json()["pinned"] == []
+    assert client.get("/api/pins").json()["pinned"] == []
+
+
+def test_broken_pins_file_is_ignored(client, tmp_path):
+    (tmp_path / "pins.json").write_text("{kaputt", encoding="utf-8")
+    assert client.get("/api/pins").json()["pinned"] == []
+    (tmp_path / "pins.json").write_text('{"pinned": ["../x", 3]}', encoding="utf-8")
+    assert client.get("/api/pins").json()["pinned"] == []

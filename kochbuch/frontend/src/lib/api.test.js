@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiUrl, getJson, photoUrl, query, sendJson } from './api.js';
+import { SESSION_EXPIRED, apiUrl, getJson, photoUrl, query, sendJson } from './api.js';
 
 describe('apiUrl', () => {
   it('never produces absolute paths (ingress safe)', () => {
@@ -43,5 +43,32 @@ describe('helpers', () => {
   it('builds query strings without empty values', () => {
     expect(query({ servings: 6, form: '', units: 'metric', x: null })).toBe('?servings=6&units=metric');
     expect(query({})).toBe('');
+  });
+});
+
+describe('expired Home Assistant session (401)', () => {
+  const ok = { ok: true, status: 200, json: async () => ({ fine: true }) };
+  const denied = { ok: false, status: 401, json: async () => { throw new Error('html'); } };
+
+  it('retries until HA has renewed the session', async () => {
+    const answers = [denied, denied, ok];
+    let calls = 0;
+    const fake = async () => answers[calls++];
+    await expect(getJson('api/recipes', fake, [0, 0, 0])).resolves.toEqual({ fine: true });
+    expect(calls).toBe(3);
+  });
+
+  it('gives a German explanation instead of "HTTP 401"', async () => {
+    let calls = 0;
+    const fake = async () => { calls++; return denied; };
+    await expect(sendJson('PUT', 'api/recipes/x', {}, fake, [0, 0])).rejects.toThrow(SESSION_EXPIRED);
+    expect(calls).toBe(3);
+  });
+
+  it('does not retry other errors', async () => {
+    let calls = 0;
+    const fake = async () => { calls++; return { ok: false, status: 404, json: async () => ({ detail: 'weg' }) }; };
+    await expect(getJson('api/x', fake, [0, 0])).rejects.toThrow('weg');
+    expect(calls).toBe(1);
   });
 });

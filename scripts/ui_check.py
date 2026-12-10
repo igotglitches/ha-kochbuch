@@ -69,9 +69,11 @@ def main(out: Path):
                 ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
                                           is_mobile=True, has_touch=True, color_scheme=scheme, locale="de-DE")
                 page = ctx.new_page()
-                page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
+                page.on("console", lambda m: m.type == "error" and "status of 401" not in m.text
+                        and problems.append(f"console: {m.text}"))
                 page.on("requestfailed", lambda r: problems.append(f"failed: {r.url}"))
-                page.on("response", lambda r: r.status >= 400 and "/photo" not in r.url and problems.append(f"{r.status}: {r.url}"))
+                page.on("response", lambda r: r.status >= 400 and r.status != 401 and "/photo" not in r.url
+                        and problems.append(f"{r.status}: {r.url}"))
                 page.on("dialog", lambda d: d.accept())
                 shot = lambda name: page.screenshot(path=str(out / f"{scheme}-{name}.png"), full_page=True)  # noqa: E731
 
@@ -153,6 +155,40 @@ def main(out: Path):
                 expect(page.get_by_text("355 ml").first).to_be_visible()
 
                 if scheme == "light":
+                    # pins: pin two recipes, they show on top of the start page; clear the list
+                    page.get_by_role("button", name="Anpinnen").click()
+                    expect(page.get_by_role("button", name="Nicht mehr anpinnen")).to_be_visible()
+                    page.goto(base + "#/r/ruehrkuchen")
+                    page.get_by_role("button", name="Anpinnen").click()
+                    expect(page.get_by_role("button", name="Nicht mehr anpinnen")).to_be_visible()
+                    page.goto(base)
+                    pinned = page.get_by_role("region", name="Angepinnt")
+                    expect(pinned.get_by_role("link")).to_have_count(2)
+                    expect(page.get_by_title("Angepinnt")).to_have_count(4)  # 2 in pin list + 2 marks in list
+                    shot("05b-pinned")
+                    page.get_by_placeholder("Suchen").fill("kuchen")  # pin list steps aside while searching
+                    expect(pinned).to_have_count(0)
+                    page.get_by_placeholder("Suchen").fill("")
+                    page.get_by_role("button", name="Liste leeren").click()
+                    expect(page.get_by_role("region", name="Angepinnt")).to_have_count(0)
+
+                    # expired HA ingress session: 401 twice, then fine -> no error shown
+                    hits = {"n": 0}
+
+                    def flaky(route):
+                        hits["n"] += 1
+                        if hits["n"] <= 2:
+                            route.fulfill(status=401, body="401: Unauthorized")
+                        else:
+                            route.continue_()
+
+                    page.route("**/api/recipes", flaky)
+                    page.reload()
+                    expect(page.get_by_text("Einfacher Rührkuchen")).to_be_visible()
+                    expect(page.get_by_text("HTTP 401")).to_have_count(0)
+                    page.unroute("**/api/recipes")
+
+                if scheme == "light":
                     page.goto(base + "#/new")
                     page.get_by_placeholder("z. B. Omas Apfelkuchen").fill("Testbrot")
                     page.get_by_placeholder("Was ist zu tun?").fill("Verrühre alles.")
@@ -210,7 +246,8 @@ def main(out: Path):
                     expect(page.get_by_text("Koch-/Backzeit")).to_be_visible()
                     expect(page.get_by_text("30 Min.")).to_be_visible()
 
-                page.goto(base + "#/info")
+                page.goto(base)
+                page.get_by_role("link", name="Systeminfo").click()  # moved to the page footer
                 expect(page.get_by_text("Backend antwortet")).to_be_visible()
                 ctx.close()
 

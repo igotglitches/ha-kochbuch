@@ -3,7 +3,7 @@
   import { STATUS_LABELS, formatMinutes } from '../lib/filter.js';
   import { recipeHash } from '../lib/routes.js';
 
-  let { recipe } = $props();
+  let { recipe, pinned = false } = $props();
   const img = $derived(photoUrl(recipe.slug, recipe.photo_version, 'thumb'));
   const hue = $derived([...recipe.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
 </script>
@@ -11,6 +11,7 @@
 <a class="card-link sq-card" href={recipeHash(recipe.slug)}>
   <div class="photo" style:--hue={hue}>
     {#if img}<img src={img} alt="" loading="lazy" />{:else}<span aria-hidden="true">🍲</span>{/if}
+    {#if pinned}<span class="pin-mark" title="Angepinnt">📌<span class="sr">angepinnt</span></span>{/if}
   </div>
   <div class="body">
     <h3>{recipe.title}</h3>
@@ -36,6 +37,12 @@
     aspect-ratio: 4 / 3; display: grid; place-items: center; font-size: 3rem;
     background: linear-gradient(135deg, hsl(var(--hue) 60% 80%), hsl(calc(var(--hue) + 40) 60% 65%));
   }
+  .photo { position: relative; }
+  .pin-mark {
+    position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 1rem; background: color-mix(in srgb, var(--card) 85%, transparent);
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .photo img { width: 100%; height: 100%; object-fit: cover; }
   .body { padding: 10px 12px 12px; }
   h3 { margin: 0 0 6px; font-size: 1rem; }

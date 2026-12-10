@@ -4,8 +4,29 @@ export function apiUrl(path) {
   return path.replace(/^\/+/, '');
 }
 
+export const SESSION_EXPIRED =
+  'Die Verbindung zu Home Assistant ist abgelaufen. Bitte das Kochbuch in der Seitenleiste neu öffnen – nichts ist verloren, solange du diese Seite offen lässt.';
+
+// Home Assistant answers 401 when the ingress session has expired (e.g. the app
+// was in the background). HA renews it shortly after the panel is visible again,
+// so retry a few times before giving up. Our own backend never sends 401.
+export const RETRY_DELAYS = [300, 800, 1500, 3000, 5000];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function request(path, opts = {}, fetchImpl = fetch, delays = RETRY_DELAYS) {
+  let res = await fetchImpl(apiUrl(path), opts);
+  for (const ms of delays) {
+    if (res.status !== 401) break;
+    await sleep(ms);
+    res = await fetchImpl(apiUrl(path), opts);
+  }
+  return handle(res);
+}
+
 async function handle(res) {
   if (res.ok) return res.status === 204 ? null : res.json();
+  if (res.status === 401) throw new Error(SESSION_EXPIRED);
   let message = `HTTP ${res.status}`;
   try {
     const body = await res.json();
@@ -17,24 +38,31 @@ async function handle(res) {
   throw new Error(message);
 }
 
-export async function getJson(path, fetchImpl = fetch) {
-  return handle(await fetchImpl(apiUrl(path), { headers: { Accept: 'application/json' } }));
+export function getJson(path, fetchImpl = fetch, delays) {
+  return request(path, { headers: { Accept: 'application/json' } }, fetchImpl, delays);
 }
 
-export async function sendJson(method, path, body, fetchImpl = fetch) {
-  return handle(
-    await fetchImpl(apiUrl(path), {
+export function sendJson(method, path, body, fetchImpl = fetch, delays) {
+  return request(
+    path,
+    {
       method,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    },
+    fetchImpl,
+    delays,
   );
 }
 
-export async function uploadFile(path, file, fetchImpl = fetch) {
+export function postForm(path, form, fetchImpl = fetch, delays) {
+  return request(path, { method: 'POST', body: form }, fetchImpl, delays);
+}
+
+export function uploadFile(path, file, fetchImpl = fetch, delays) {
   const form = new FormData();
   form.append('file', file);
-  return handle(await fetchImpl(apiUrl(path), { method: 'POST', body: form }));
+  return postForm(path, form, fetchImpl, delays);
 }
 
 export function photoUrl(slug, version, size = 'full') {

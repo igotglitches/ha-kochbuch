@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7
+
+- Rezepte anpinnen (📌 in der Rezeptansicht), auch mehrere. Angepinnte stehen oben auf der Startseite, „Liste leeren“ entfernt alle Pins. Die Liste ist auf allen Geräten gleich. (#1)
+- Systeminfo-Link vom Kopf ans Seitenende verschoben. (#2)
+- Abgelaufene Home-Assistant-Sitzung (HTTP 401, z. B. nach längerer Pause in der App): Das Kochbuch wiederholt die Anfrage automatisch, bis HA die Sitzung erneuert hat, statt „HTTP 401“ anzuzeigen. Gilt auch fürs Speichern. (#3)
+
 ## 0.2.6
 
 - Tags in Gruppen (Art, Hauptzutat, Küche, Zubereitung; nicht zugeordnete unter „Weitere“).

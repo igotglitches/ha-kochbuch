@@ -13,11 +13,14 @@
   let data = $state(null);
   let error = $state('');
   let busy = $state(false);
+  let pinned = $state([]);
 
   const recipes = $derived(data?.recipes ?? []);
   const maxMinutes = $derived(TIME_STEPS[timeStep]);
   const tagGroups = $derived(groupTags(data?.tag_groups ?? [], allTags(recipes)));
   const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes, tagGroups }));
+  const pinnedSet = $derived(new Set(pinned));
+  const pinnedRecipes = $derived(pinned.map((s) => recipes.find((r) => r.slug === s)).filter(Boolean));
   const timeActive = $derived(timeStep !== ANY_TIME);
   const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0));
   const summary = $derived(
@@ -42,10 +45,20 @@
   async function load() {
     try {
       data = await getJson('api/recipes');
+      pinned = data.pinned ?? [];
       error = '';
       // drop tags that no longer exist (e.g. after deleting a recipe)
       const known = new Set(data.recipes.flatMap((r) => r.tags));
       tags = tags.filter((t) => known.has(t));
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  async function clearPins() {
+    if (!confirm('Alle Pins entfernen? Die Rezepte selbst bleiben erhalten.')) return;
+    try {
+      pinned = (await sendJson('DELETE', 'api/pins')).pinned;
     } catch (e) {
       error = e.message;
     }
@@ -68,7 +81,6 @@
 
 <TopBar title="Kochbuch">
   <a class="btn ghost" href="#/import">Importieren</a>
-  <a class="btn ghost" href="#/info" aria-label="Systeminfo">ⓘ</a>
 </TopBar>
 
 <div class="page">
@@ -155,14 +167,31 @@
         <button onclick={samples} disabled={busy}>Beispielrezepte anlegen</button>
       </div>
     </div>
-  {:else if shown.length === 0}
-    <p class="muted">Keine Rezepte passen zur Suche.</p>
   {:else}
+    {#if pinnedRecipes.length && !q.trim() && !activeCount}
+      <section class="pinned" aria-label="Angepinnt">
+        <div class="section-head">
+          <h2>📌 Angepinnt</h2>
+          <button class="ghost link" onclick={clearPins}>Liste leeren</button>
+        </div>
+        <div class="grid">
+          {#each pinnedRecipes as r (r.slug)}<RecipeCard recipe={r} pinned />{/each}
+        </div>
+      </section>
+    {/if}
+    {#if shown.length === 0}
+    <p class="muted">Keine Rezepte passen zur Suche.</p>
+    {:else}
     <p class="muted count">{shown.length} {shown.length === 1 ? 'Rezept' : 'Rezepte'}</p>
     <div class="grid">
-      {#each shown as r (r.slug)}<RecipeCard recipe={r} />{/each}
+      {#each shown as r (r.slug)}<RecipeCard recipe={r} pinned={pinnedSet.has(r.slug)} />{/each}
     </div>
+    {/if}
   {/if}
+
+  <footer class="foot">
+    <a class="muted" href="#/info">ⓘ Systeminfo</a>
+  </footer>
 </div>
 
 {#if recipes.length}
@@ -207,4 +236,9 @@
   .empty { text-align: center; padding: 28px 16px; margin-top: 16px; }
   .big { font-size: 3.5rem; }
   .center { justify-content: center; }
+  .pinned { margin-bottom: 18px; }
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+  .section-head h2 { font-size: 1rem; margin: 0; }
+  .foot { text-align: center; padding: 28px 0 96px; font-size: 0.85rem; }
+  .foot a { color: var(--muted); text-decoration: none; display: inline-block; padding: 10px; }
 </style>

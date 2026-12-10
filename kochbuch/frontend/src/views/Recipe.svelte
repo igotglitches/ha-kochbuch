@@ -1,5 +1,5 @@
 <script>
-  import { getJson, photoUrl, query, uploadFile } from '../lib/api.js';
+  import { getJson, photoUrl, query, sendJson, uploadFile } from '../lib/api.js';
   import { STATUS_LABELS, formatServings } from '../lib/filter.js';
   import { recipeHash } from '../lib/routes.js';
   import { navigate } from '../lib/router.svelte.js';
@@ -13,6 +13,20 @@
   let uploading = $state(false);
   let checked = $state({});
   let fileInput = $state();
+  let pinned = $state(false);
+
+  getJson('api/pins')
+    .then((p) => (pinned = p.pinned.includes(slug)))
+    .catch(() => {});
+
+  async function togglePin() {
+    try {
+      const res = await sendJson(pinned ? 'DELETE' : 'PUT', `api/pins/${encodeURIComponent(slug)}`);
+      pinned = res.pinned.includes(slug);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
 
   // form editor state
   let shape = $state('rund');
@@ -87,6 +101,13 @@
 </script>
 
 <TopBar title={recipe?.title ?? ''} back="#/">
+  <button
+    class="icon pin"
+    class:on={pinned}
+    aria-pressed={pinned}
+    aria-label={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
+    title={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
+    onclick={togglePin}>📌</button>
   <a class="btn" href={recipeHash(slug, 'edit')}>Bearbeiten</a>
 </TopBar>
 
@@ -244,4 +265,6 @@
   }
   .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
+  .pin { filter: grayscale(1); opacity: 0.45; }
+  .pin.on { filter: none; opacity: 1; background: var(--accent-soft); }
 </style>
