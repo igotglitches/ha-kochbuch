@@ -14,7 +14,7 @@
   let error = $state('');
   let step = $state('');
   let failedJob = $state(null);
-  let lastAction = null;
+  let lastAction = $state(null);
   let fileInput = $state();
 
   $effect(() => localStorage.setItem('capture-mode', mode));
