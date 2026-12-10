@@ -258,3 +258,16 @@ def test_broken_pins_file_is_ignored(client, tmp_path):
     assert client.get("/api/pins").json()["pinned"] == []
     (tmp_path / "pins.json").write_text('{"pinned": ["../x", 3]}', encoding="utf-8")
     assert client.get("/api/pins").json()["pinned"] == []
+
+
+def test_tags_get_the_vocabulary_spelling(client):
+    """Samples from 0.2.0 were saved with "suppe", "kuchen" … – show and save them as "Suppe"."""
+    src = SRC.replace("tags: [süß]", "tags: [suppe, KUCHEN & dessert, Suppe, eigener Tag]")
+    slug = client.post("/api/recipes", json={"source": src}).json()["slug"]
+    expected = ["Suppe", "Kuchen & Dessert", "eigener Tag"]
+    assert client.get("/api/recipes").json()["recipes"][0]["tags"] == expected
+    assert client.get(f"/api/recipes/{slug}").json()["tags"] == expected
+    edit = client.get(f"/api/recipes/{slug}/edit").json()
+    assert edit["metadata"]["tags"] == expected
+    client.put(f"/api/recipes/{slug}", json={"metadata": {**edit["metadata"], "tags": ["fisch"]}, "blocks": edit["blocks"]})
+    assert "tags:\n- Fisch\n" in client.get(f"/api/recipes/{slug}/edit").json()["source"]

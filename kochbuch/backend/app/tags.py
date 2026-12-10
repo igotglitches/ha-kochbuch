@@ -31,3 +31,20 @@ def load_tag_groups(data_dir: Path) -> list[dict[str, Any]]:
     ):
         return DEFAULT_TAG_GROUPS
     return [{"name": g["name"], "tags": [str(t) for t in g["tags"]]} for g in groups]
+
+
+def canonical_tags(tags: Any, groups: list[dict[str, Any]]) -> list[str]:
+    """Spell tags like the configured vocabulary ("suppe" -> "Suppe"), drop duplicates.
+
+    Recipes saved by older versions (or imported) may use other casing; unknown tags stay as they are.
+    """
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",")]
+    known = {t.casefold(): t for g in groups for t in g["tags"]}
+    out: list[str] = []
+    for t in tags or []:
+        t = str(t).strip()
+        t = known.get(t.casefold(), t)
+        if t and t.casefold() not in {o.casefold() for o in out}:
+            out.append(t)
+    return out

@@ -91,6 +91,18 @@
 </TopBar>
 
 <div class="page">
+  {#if pinnedRecipes.length}
+    <section class="pinned" aria-label="Angepinnt">
+      <div class="section-head">
+        <h2>📌 Angepinnt</h2>
+        <button class="ghost link" onclick={clearPins}>Liste leeren</button>
+      </div>
+      <div class="grid">
+        {#each pinnedRecipes as r (r.slug)}<RecipeCard recipe={r} pinned />{/each}
+      </div>
+    </section>
+  {/if}
+
   <div class="search-row">
     <input type="search" bind:value={q} placeholder="Suchen: Titel, Zutat, Tag …" enterkeyhint="search" />
     {#if recipes.length}
@@ -192,17 +204,6 @@
       </div>
     </div>
   {:else}
-    {#if pinnedRecipes.length && !q.trim() && !activeCount}
-      <section class="pinned" aria-label="Angepinnt">
-        <div class="section-head">
-          <h2>📌 Angepinnt</h2>
-          <button class="ghost link" onclick={clearPins}>Liste leeren</button>
-        </div>
-        <div class="grid">
-          {#each pinnedRecipes as r (r.slug)}<RecipeCard recipe={r} pinned />{/each}
-        </div>
-      </section>
-    {/if}
     {#if shown.length === 0}
     <p class="muted">Keine Rezepte passen zur Suche.</p>
     {:else}

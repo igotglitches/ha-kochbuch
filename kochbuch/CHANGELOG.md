@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9
+
+- Angepinnte Rezepte ganz oben, über dem Suchfeld, und auch beim Suchen/Filtern sichtbar.
+- Tags in der richtigen Schreibweise, auch bei älteren Rezepten: „suppe“ → „Suppe“, „kuchen & dessert“ → „Kuchen & Dessert“ (gilt für alle Tags der Gruppen; beim nächsten Speichern auch in der Datei).
+
 ## 0.2.8
 
 - Suche nach vorhandenen Zutaten (Filter → „Zutaten vorhanden“, mit Komma getrennt): Rezept enthält „mindestens eine“ (meiste Treffer zuerst) oder „alle“. Erkennt Mehrzahl und Wortzusammensetzungen (Zwiebeln ↔ Zwiebel, Hackfleisch ↔ Rinderhackfleisch). Karten zeigen „2 von 3 Zutaten“. (#4)

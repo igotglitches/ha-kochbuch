@@ -14,7 +14,7 @@ from .pins import Pins
 from .samples import SAMPLES
 from .scaling import format_duration, has_imperial, recipe_times, scale_recipe, timer_minutes
 from .store import STATUSES, NotFound, RecipeStore, normalize_meta, slugify
-from .tags import load_tag_groups
+from .tags import canonical_tags, load_tag_groups
 
 MAX_PHOTO_BYTES = 25 * 1024 * 1024
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"}
@@ -32,7 +32,7 @@ class RecipeIn(BaseModel):
     metadata: dict[str, Any] | None = None
     blocks: list[Block] | None = None
 
-    def to_source(self) -> str:
+    def to_source(self, groups: list[dict[str, Any]]) -> str:
         if self.source is not None:
             return self.source
         if self.metadata is None:
@@ -41,7 +41,10 @@ class RecipeIn(BaseModel):
         for b in blocks:
             if b["type"] not in ("step", "section", "note"):
                 raise HTTPException(422, f"Unbekannter Blocktyp {b['type']!r}.")
-        return cooklang.compose(normalize_meta(self.metadata), blocks)
+        meta = normalize_meta(self.metadata)
+        if "tags" in meta:
+            meta["tags"] = canonical_tags(meta["tags"], groups)
+        return cooklang.compose(meta, blocks)
 
 
 class StepText(BaseModel):
@@ -128,7 +131,7 @@ def build_router(store: RecipeStore) -> APIRouter:
             "slug": slug,
             "title": str(meta.get("title") or slug),
             "status": meta.get("status") or "gesammelt",
-            "tags": meta.get("tags") or [],
+            "tags": canonical_tags(meta.get("tags"), load_tag_groups(store.root)),
             "source": meta.get("source") or "",
             "author": str(meta.get("author") or ""),
             "metadata": meta,
@@ -155,6 +158,8 @@ def build_router(store: RecipeStore) -> APIRouter:
             raise not_found(slug)
         try:
             meta, blocks = cooklang.split_blocks(source)
+            if "tags" in meta:
+                meta["tags"] = canonical_tags(meta["tags"], load_tag_groups(store.root))
         except cooklang.CooklangError as exc:
             # still allow fixing the raw text
             return {"slug": slug, "source": source, "metadata": None, "blocks": None, "error": str(exc)}
@@ -163,7 +168,7 @@ def build_router(store: RecipeStore) -> APIRouter:
     @r.post("/recipes", status_code=201)
     def create_recipe(body: RecipeIn) -> dict:
         try:
-            slug = store.create(body.to_source())
+            slug = store.create(body.to_source(load_tag_groups(store.root)))
         except cooklang.CooklangError as exc:
             raise HTTPException(422, str(exc))
         return {"slug": slug}
@@ -171,7 +176,7 @@ def build_router(store: RecipeStore) -> APIRouter:
     @r.put("/recipes/{slug}")
     def save_recipe(slug: str, body: RecipeIn) -> dict:
         try:
-            store.save(slug, body.to_source())
+            store.save(slug, body.to_source(load_tag_groups(store.root)))
         except NotFound:
             raise not_found(slug)
         except cooklang.CooklangError as exc:
@@ -264,7 +269,7 @@ def build_router(store: RecipeStore) -> APIRouter:
 
     @r.post("/cooklang/compose")
     def compose(body: RecipeIn) -> dict:
-        return {"source": body.to_source()}
+        return {"source": body.to_source(load_tag_groups(store.root))}
 
     @r.post("/cooklang/split")
     def split(body: StepText) -> dict:

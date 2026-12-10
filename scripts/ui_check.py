@@ -185,8 +185,11 @@ def main(out: Path):
                     expect(pinned.get_by_role("link")).to_have_count(2)
                     expect(page.get_by_title("Angepinnt")).to_have_count(4)  # 2 in pin list + 2 marks in list
                     shot("05b-pinned")
-                    page.get_by_placeholder("Suchen").fill("kuchen")  # pin list steps aside while searching
-                    expect(pinned).to_have_count(0)
+                    # pin list sits above the search field and stays while searching
+                    assert pinned.bounding_box()["y"] < page.get_by_placeholder("Suchen").bounding_box()["y"]
+                    page.get_by_placeholder("Suchen").fill("suppe")
+                    expect(pinned.get_by_role("link")).to_have_count(2)
+                    expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
                     page.get_by_placeholder("Suchen").fill("")
                     page.get_by_role("button", name="Liste leeren").click()
                     expect(page.get_by_role("region", name="Angepinnt")).to_have_count(0)

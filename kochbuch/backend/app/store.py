@@ -22,6 +22,7 @@ import yaml
 
 from . import cooklang
 from .scaling import parse_servings, recipe_times
+from .tags import canonical_tags, load_tag_groups
 
 STATUSES = ["gesammelt", "ausprobiert", "bewährt", "standard"]
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
@@ -109,6 +110,7 @@ class RecipeStore:
 
     def summaries(self) -> list[dict[str, Any]]:
         out = []
+        groups = load_tag_groups(self.root)
         for path in sorted(self.recipes.glob("*.cook")):
             slug = path.stem
             try:
@@ -119,14 +121,12 @@ class RecipeStore:
                 continue
             meta = parsed["metadata"]
             times = recipe_times(meta)
-            tags = meta.get("tags") or []
-            if isinstance(tags, str):
-                tags = [t.strip() for t in tags.split(",") if t.strip()]
+            tags = canonical_tags(meta.get("tags"), groups)
             out.append({
                 "slug": slug,
                 "title": str(meta.get("title") or slug),
                 "status": meta.get("status") or "gesammelt",
-                "tags": [str(t) for t in tags],
+                "tags": tags,
                 "servings": parse_servings(meta.get("servings")),
                 "active_minutes": times["active"],
                 "total_minutes": times["total"],
