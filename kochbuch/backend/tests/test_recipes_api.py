@@ -262,9 +262,9 @@ def test_broken_pins_file_is_ignored(client, tmp_path):
 
 def test_tags_get_the_vocabulary_spelling(client):
     """Samples from 0.2.0 were saved with "suppe", "kuchen" … – show and save them as "Suppe"."""
-    src = SRC.replace("tags: [süß]", "tags: [suppe, KUCHEN & dessert, Suppe, eigener Tag]")
+    src = SRC.replace("tags: [süß]", "tags: [suppe, KUCHEN & dessert, Suppe, eigener Tag, kuchen, usa]")
     slug = client.post("/api/recipes", json={"source": src}).json()["slug"]
-    expected = ["Suppe", "Kuchen & Dessert", "eigener Tag"]
+    expected = ["Suppe", "Kuchen & Dessert", "eigener Tag", "Amerikanisch"]
     assert client.get("/api/recipes").json()["recipes"][0]["tags"] == expected
     assert client.get(f"/api/recipes/{slug}").json()["tags"] == expected
     edit = client.get(f"/api/recipes/{slug}/edit").json()

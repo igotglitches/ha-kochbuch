@@ -107,7 +107,15 @@
     aria-pressed={pinned}
     aria-label={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
     title={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
-    onclick={togglePin}>📌</button>
+    onclick={togglePin}>
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      {#if pinned}
+        <path fill="currentColor" d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/>
+      {:else}
+        <path fill="currentColor" d="M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4h4m3-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1a1 1 0 0 0 0-2z"/>
+      {/if}
+    </svg>
+  </button>
   <a class="btn" href={recipeHash(slug, 'edit')}>Bearbeiten</a>
 </TopBar>
 
@@ -265,6 +273,6 @@
   }
   .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
-  .pin { filter: grayscale(1); opacity: 0.45; }
-  .pin.on { filter: none; opacity: 1; background: var(--accent-soft); }
+  .pin { display: grid; place-items: center; color: var(--text); }
+  .pin.on { color: var(--accent); background: var(--accent-soft); }
 </style>

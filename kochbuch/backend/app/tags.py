@@ -33,6 +33,10 @@ def load_tag_groups(data_dir: Path) -> list[dict[str, Any]]:
     return [{"name": g["name"], "tags": [str(t) for t in g["tags"]]} for g in groups]
 
 
+# Tags of the sample recipes shipped with 0.2.0–0.2.3 (still in older /data folders)
+LEGACY_ALIASES = {"kuchen": "Kuchen & Dessert", "usa": "Amerikanisch", "backen": "Ofen"}
+
+
 def canonical_tags(tags: Any, groups: list[dict[str, Any]]) -> list[str]:
     """Spell tags like the configured vocabulary ("suppe" -> "Suppe"), drop duplicates.
 
@@ -40,7 +44,7 @@ def canonical_tags(tags: Any, groups: list[dict[str, Any]]) -> list[str]:
     """
     if isinstance(tags, str):
         tags = [t.strip() for t in tags.split(",")]
-    known = {t.casefold(): t for g in groups for t in g["tags"]}
+    known = {**LEGACY_ALIASES, **{t.casefold(): t for g in groups for t in g["tags"]}}
     out: list[str] = []
     for t in tags or []:
         t = str(t).strip()

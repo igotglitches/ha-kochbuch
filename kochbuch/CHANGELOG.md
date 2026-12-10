@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.10
+
+- Zutatensuche heißt jetzt „Rezeptsuche anhand vorhandener Zutaten“ und steht am Ende des Filterbereichs.
+- Pin-Knopf in der Rezeptansicht gut erkennbar: Kontur in Textfarbe, angepinnt ausgefüllt in Akzentfarbe.
+- Alte Beispiel-Tags werden zugeordnet: „kuchen“ → „Kuchen & Dessert“, „usa“ → „Amerikanisch“, „backen“ → „Ofen“.
+
 ## 0.2.9
 
 - Angepinnte Rezepte ganz oben, über dem Suchfeld, und auch beim Suchen/Filtern sichtbar.

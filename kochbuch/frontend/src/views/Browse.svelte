@@ -116,23 +116,6 @@
   {#if open && recipes.length}
     <section class="card filters" aria-label="Filter">
       <fieldset>
-        <legend>Zutaten vorhanden</legend>
-        <input
-          type="search"
-          bind:value={have}
-          placeholder="z. B. Hackfleisch, Zwiebeln, Paprika"
-          aria-label="Vorhandene Zutaten, mit Komma getrennt"
-          enterkeyhint="search"
-        />
-        <div class="have-mode">
-          <span class="muted">Rezept enthält</span>
-          <div class="segmented" role="group" aria-label="Wie viele der Zutaten">
-            <button class:active={haveMode === 'any'} aria-pressed={haveMode === 'any'} onclick={() => (haveMode = 'any')}>mindestens eine</button>
-            <button class:active={haveMode === 'all'} aria-pressed={haveMode === 'all'} onclick={() => (haveMode = 'all')}>alle</button>
-          </div>
-        </div>
-      </fieldset>
-      <fieldset>
         <legend>Gesamtzeit <span class="muted">bis</span> <b class="time-value">{timeStepLabel(timeStep)}</b></legend>
         <input
           class="time-slider"
@@ -176,6 +159,23 @@
           </fieldset>
         {/each}
       {/if}
+      <fieldset>
+        <legend>Rezeptsuche anhand vorhandener Zutaten</legend>
+        <input
+          type="search"
+          bind:value={have}
+          placeholder="z. B. Hackfleisch, Zwiebeln, Paprika"
+          aria-label="Vorhandene Zutaten, mit Komma getrennt"
+          enterkeyhint="search"
+        />
+        <div class="have-mode">
+          <span class="muted">Rezept enthält</span>
+          <div class="segmented" role="group" aria-label="Wie viele der Zutaten">
+            <button class:active={haveMode === 'any'} aria-pressed={haveMode === 'any'} onclick={() => (haveMode = 'any')}>mindestens eine</button>
+            <button class:active={haveMode === 'all'} aria-pressed={haveMode === 'all'} onclick={() => (haveMode = 'all')}>alle</button>
+          </div>
+        </div>
+      </fieldset>
       <div class="filter-actions">
         <button class="ghost link" onclick={resetFilters} disabled={!activeCount}>Zurücksetzen</button>
         <button onclick={() => (open = false)}>Fertig</button>
