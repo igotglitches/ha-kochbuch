@@ -5,6 +5,7 @@ description: Persönliches digitales Kochbuch mit Kochmodus, Varianten und Zeitp
 url: https://github.com/igotglitches/ha-kochbuch
 arch:
   - amd64
+  - aarch64
 image: ghcr.io/igotglitches/ha-kochbuch-{arch}
 startup: application
 boot: auto

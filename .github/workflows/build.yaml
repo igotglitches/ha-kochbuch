@@ -32,7 +32,16 @@ jobs:
   build:
     needs: test
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64        # PCs, NUCs, VMs
+            runner: ubuntu-latest
+            platform: linux/amd64
+          - arch: aarch64      # Raspberry Pi 4/5, Home Assistant Green/Yellow
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
@@ -52,17 +61,19 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: kochbuch
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           push: true
-          build-args: BUILD_VERSION=${{ steps.version.outputs.version }}
+          build-args: |
+            BUILD_VERSION=${{ steps.version.outputs.version }}
+            BUILD_ARCH=${{ matrix.arch }}
           tags: |
-            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-amd64:${{ steps.version.outputs.version }}
-            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-amd64:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-${{ matrix.arch }}:${{ steps.version.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/ha-kochbuch-${{ matrix.arch }}:latest
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - name: Smoke test published image
         run: |
-          img=ghcr.io/${{ github.repository_owner }}/ha-kochbuch-amd64:${{ steps.version.outputs.version }}
+          img=ghcr.io/${{ github.repository_owner }}/ha-kochbuch-${{ matrix.arch }}:${{ steps.version.outputs.version }}
           docker run -d --init --name kb -p 8099:8099 "$img"
           for i in $(seq 1 30); do curl -fs localhost:8099/api/health && break; sleep 1; done
           curl -fs localhost:8099/api/health | grep -q '"status":"ok"'

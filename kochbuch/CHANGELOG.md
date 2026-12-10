@@ -3,6 +3,7 @@
 ## 0.2.8
 
 - Suche nach vorhandenen Zutaten (Filter → „Zutaten vorhanden“, mit Komma getrennt): Rezept enthält „mindestens eine“ (meiste Treffer zuerst) oder „alle“. Erkennt Mehrzahl und Wortzusammensetzungen (Zwiebeln ↔ Zwiebel, Hackfleisch ↔ Rinderhackfleisch). Karten zeigen „2 von 3 Zutaten“. (#4)
+- Läuft jetzt auch auf Raspberry Pi 4/5 und Home Assistant Green/Yellow (aarch64). Installationsknopf in der Anleitung. (#8)
 
 ## 0.2.7
 
