@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import re
 import secrets
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +24,8 @@ from .tags import load_tag_groups
 MAX_PAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
 MAX_PHOTOS = 4
+log = logging.getLogger(__name__)
+
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/140.0 Safari/537.36"
@@ -106,10 +111,18 @@ def fallback_body(r: dict[str, Any]) -> str:
 
 # ------------------------------------------------------------------ router
 
+class CaptureError(Exception):
+    """Ends a capture job with a German message for the user."""
+
+
 def build_capture_router(data_dir: Path, media_dir: Path, ha: HomeAssistant,
                          web: httpx.AsyncBaseTransport | None = None) -> APIRouter:
     r = APIRouter(prefix="/api")
     drafts = Drafts(data_dir)
+    # Capturing runs as a background job: the AI may need minutes when it is overloaded, and an
+    # iPhone pauses the page meanwhile. The page polls the job; the result is a saved draft.
+    jobs: dict[str, dict[str, Any]] = {}
+    tasks: set[asyncio.Task] = set()
 
     def allowed_tags() -> list[str]:
         return [t for g in load_tag_groups(data_dir) for t in g["tags"]]
@@ -117,23 +130,74 @@ def build_capture_router(data_dir: Path, media_dir: Path, ha: HomeAssistant,
     def entity() -> str | None:
         return read_settings(data_dir).get("ai_task_entity") or None
 
-    async def run_ai(kind: str, text: str, attachments: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        try:
-            return await ha.generate_data(
-                task_name=f"Kochbuch: Rezept erfassen ({kind})",
-                instructions=capture.build_instructions(kind, text, allowed_tags()),
-                structure=capture.STRUCTURE,
-                attachments=attachments,
-                entity_id=entity(),
-            )
-        except AIError as exc:
-            raise HTTPException(502, str(exc))
+    def start(work) -> dict:
+        now = time.time()
+        for old in [k for k, j in jobs.items() if now - j["created"] > 3600]:
+            jobs.pop(old, None)
+        job_id = secrets.token_hex(8)
+        job: dict[str, Any] = {"state": "running", "step": "Die KI liest das Rezept …", "draft": None,
+                               "message": "", "fallback": None, "created": now}
+        jobs[job_id] = job
 
-    def finish(source: str, origin: str, originals: list[bytes] = (), photo: bytes | None = None,
-               hints: list[str] | None = None) -> dict:
-        all_hints = [*(hints or []), *capture.validate_draft(source)]
-        draft_id = drafts.create(source, origin, all_hints, originals, photo)
-        return {"draft": draft_id}
+        async def runner():
+            try:
+                job["draft"] = await work(job)
+                job["state"] = "done"
+            except CaptureError as exc:
+                job.update(state="error", message=str(exc))
+            except Exception as exc:  # noqa: BLE001 - report anything to the page instead of hanging
+                log.exception("capture job failed")
+                job.update(state="error", message=f"Unerwarteter Fehler: {exc}")
+
+        task = asyncio.create_task(runner())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+        return {"job": job_id}
+
+    async def targets() -> list[str | None]:
+        """Chosen AI first, every other ai_task entity as stand-in when it is overloaded."""
+        chosen = entity()
+        others = (await ha.status()).ai_task_entities
+        if chosen:
+            return [chosen, *[e for e in others if e != chosen]]
+        return others or [None]
+
+    async def ask_ai(job: dict, kind: str, instructions: str, attachments=None) -> dict[str, Any]:
+        def waiting(n: int, rounds: int, delay: float) -> None:
+            job["step"] = (f"Die KI ist gerade überlastet – neuer Versuch in {int(delay)} Sekunden "
+                           f"({n}. von {rounds} Versuchen).")
+        try:
+            data = await ha.generate_data(
+                task_name=f"Kochbuch: Rezept erfassen ({kind})", instructions=instructions,
+                structure=capture.STRUCTURE, attachments=attachments,
+                entity_ids=await targets(), on_wait=waiting)
+        except AIError as exc:
+            raise CaptureError(str(exc))
+        job["step"] = "Die KI liest das Rezept …"
+        return data
+
+    async def ai_draft(job: dict, kind: str, text: str, attachments=None, extra=None,
+                       expected: list[str] | None = None) -> tuple[str, list[str]]:
+        """AI answer -> draft source; one repair round when the check finds problems."""
+        instructions = capture.build_instructions(kind, text, allowed_tags())
+        data = await ask_ai(job, kind, instructions, attachments)
+        source = capture.draft_from_ai(data, allowed_tags(), extra)
+        problems = capture.quality_problems(source, expected)
+        if problems:
+            job["step"] = "Die KI überprüft ihr Ergebnis …"
+            try:
+                data2 = await ask_ai(job, kind, capture.repair_instructions(instructions, str(data.get("body")), problems),
+                                     attachments)
+                source2 = capture.draft_from_ai(data2, allowed_tags(), extra)
+                problems2 = capture.quality_problems(source2, expected)
+                if len(problems2) <= len(problems):
+                    source, problems = source2, problems2
+            except CaptureError:
+                pass  # keep the first answer, the hints tell the user what to check
+        hints = [p["user"] for p in problems]
+        if "[?]" in source:
+            hints.append("Einige Stellen waren unleserlich und sind mit [?] markiert.")
+        return source, hints
 
     # -------------------------------------------------------------- status & settings
 
@@ -151,63 +215,88 @@ def build_capture_router(data_dir: Path, media_dir: Path, ha: HomeAssistant,
         update_settings(data_dir, ai_task_entity=eid)
         return {"entity": eid}
 
+    # -------------------------------------------------------------- jobs
+
+    @r.get("/capture/jobs/{job_id}")
+    def job_state(job_id: str) -> dict:
+        job = jobs.get(job_id)
+        if not job:
+            raise HTTPException(404, "Dieser Auftrag ist nicht mehr bekannt – bitte noch einmal starten.")
+        return {k: job[k] for k in ("state", "step", "draft", "message")} | {"can_fallback": bool(job["fallback"])}
+
+    @r.post("/capture/jobs/{job_id}/fallback")
+    def use_fallback(job_id: str) -> dict:
+        """Draft without AI from the page's structured data (only offered for links with schema.org data)."""
+        job = jobs.get(job_id)
+        if not job or not job["fallback"]:
+            raise HTTPException(404, "Für diesen Auftrag gibt es keinen Entwurf ohne KI.")
+        source, photo = job["fallback"]
+        draft_id = drafts.create(source, "link", [
+            "Ohne KI erstellt: Die Zutaten stehen gesammelt im ersten Schritt – bitte in die passenden Schritte "
+            "verschieben.", *capture.validate_draft(source)], photo=photo)
+        return {"draft": draft_id}
+
     # -------------------------------------------------------------- capture
 
-    @r.post("/capture/text")
+    @r.post("/capture/text", status_code=202)
     async def from_text(body: TextIn) -> dict:
         text = body.text.strip()
         if len(text) < 20:
             raise HTTPException(422, "Bitte etwas mehr Text eingeben – mindestens Zutaten und Zubereitung.")
-        data = await run_ai("text", text)
-        return finish(capture.draft_from_ai(data, allowed_tags()), "text")
 
-    @r.post("/capture/link")
+        async def work(job):
+            source, hints = await ai_draft(job, "text", text)
+            return drafts.create(source, "text", hints)
+
+        return start(work)
+
+    @r.post("/capture/link", status_code=202)
     async def from_link(body: LinkIn) -> dict:
         try:
             url = capture.check_url(body.url)
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-        async with httpx.AsyncClient(follow_redirects=True, timeout=20.0, transport=web,
-                                     headers={"User-Agent": USER_AGENT, "Accept-Language": "de-DE,de;q=0.9"}) as client:
-            try:
-                resp = await client.get(url)
-            except httpx.HTTPError as exc:
-                raise HTTPException(502, f"Die Seite konnte nicht geladen werden: {exc}")
-            if not resp.is_success:
-                raise HTTPException(502, f"Die Seite konnte nicht geladen werden (HTTP {resp.status_code}).")
-            page = resp.content[:MAX_PAGE_BYTES].decode(resp.encoding or "utf-8", errors="replace")
-            recipe = capture.extract_jsonld_recipe(page)
-            photo = None
-            if recipe:
-                img_url = capture.jsonld_image(recipe, str(resp.url))
-                if img_url:
-                    try:
-                        img = await client.get(img_url)
-                        if img.is_success and len(img.content) < MAX_IMAGE_BYTES:
-                            photo = normalize_jpeg(img.content, 1600)
-                    except (httpx.HTTPError, ValueError):
-                        photo = None
-        extra = {"source": url, "author": capture.jsonld_author(recipe) if recipe else ""}
-        if recipe:
-            text = capture.jsonld_to_text(recipe)
-        else:
-            text = f"Seitentitel: {capture.page_title(page)}\n\n{capture.page_text(page)}"
-            if len(text) < 200:
-                raise HTTPException(422, "Auf der Seite wurde kein Rezept gefunden.")
-        try:
-            data = await run_ai("link", text)
-        except HTTPException:
-            if not recipe:
-                raise
-            # structured data but no AI: simple draft, ingredients listed in the first step
-            meta = {"title": capture.recipe_title(recipe) or "Neues Rezept", "status": "gesammelt", **extra}
-            source = capture.compose_source({k: v for k, v in meta.items() if v}, fallback_body(recipe))
-            return finish(source, "link", photo=photo,
-                          hints=["Die KI war nicht erreichbar. Die Zutaten stehen gesammelt im ersten Schritt – "
-                                 "bitte bei Bedarf in die passenden Schritte verschieben."])
-        return finish(capture.draft_from_ai(data, allowed_tags(), extra), "link", photo=photo)
 
-    @r.post("/capture/photo")
+        async def work(job):
+            job["step"] = "Die Seite wird geladen …"
+            async with httpx.AsyncClient(follow_redirects=True, timeout=20.0, transport=web,
+                                         headers={"User-Agent": USER_AGENT, "Accept-Language": "de-DE,de;q=0.9"}) as client:
+                try:
+                    resp = await client.get(url)
+                except httpx.HTTPError as exc:
+                    raise CaptureError(f"Die Seite konnte nicht geladen werden: {exc}")
+                if not resp.is_success:
+                    raise CaptureError(f"Die Seite konnte nicht geladen werden (HTTP {resp.status_code}).")
+                page = resp.content[:MAX_PAGE_BYTES].decode(resp.encoding or "utf-8", errors="replace")
+                recipe = capture.extract_jsonld_recipe(page)
+                photo = None
+                if recipe:
+                    img_url = capture.jsonld_image(recipe, str(resp.url))
+                    if img_url:
+                        try:
+                            img = await client.get(img_url)
+                            if img.is_success and len(img.content) < MAX_IMAGE_BYTES:
+                                photo = normalize_jpeg(img.content, 1600)
+                        except (httpx.HTTPError, ValueError):
+                            photo = None
+            extra = {"source": url, "author": capture.jsonld_author(recipe) if recipe else ""}
+            if recipe:
+                text = capture.jsonld_to_text(recipe)
+                meta = {"title": capture.recipe_title(recipe) or "Neues Rezept", "status": "gesammelt", **extra}
+                job["fallback"] = (capture.compose_source({k: v for k, v in meta.items() if v}, fallback_body(recipe)),
+                                   photo)
+            else:
+                text = f"Seitentitel: {capture.page_title(page)}\n\n{capture.page_text(page)}"
+                if len(text) < 200:
+                    raise CaptureError("Auf der Seite wurde kein Rezept gefunden.")
+            job["step"] = "Die KI liest das Rezept …"
+            source, hints = await ai_draft(job, "link", text, extra=extra,
+                                           expected=capture.expected_ingredients(recipe))
+            return drafts.create(source, "link", hints, photo=photo)
+
+        return start(work)
+
+    @r.post("/capture/photo", status_code=202)
     async def from_photo(files: list[UploadFile]) -> dict:
         if not files:
             raise HTTPException(422, "Bitte mindestens ein Foto wählen.")
@@ -236,12 +325,16 @@ def build_capture_router(data_dir: Path, media_dir: Path, ha: HomeAssistant,
             raise HTTPException(500, "Der Medienordner von Home Assistant ist nicht beschreibbar.")
         attachments = [{"media_content_id": f"media-source://media_source/local/kochbuch/erfassen/{p.name}",
                         "media_content_type": "image/jpeg"} for p in paths]
-        try:
-            data = await run_ai("photo", "", attachments)
-        finally:
-            for p in paths:
-                p.unlink(missing_ok=True)
-        return finish(capture.draft_from_ai(data, allowed_tags()), "photo", originals=images)
+
+        async def work(job):
+            try:
+                source, hints = await ai_draft(job, "photo", "", attachments)
+            finally:
+                for p in paths:
+                    p.unlink(missing_ok=True)
+            return drafts.create(source, "photo", hints, originals=images)
+
+        return start(work)
 
     # -------------------------------------------------------------- drafts
 

@@ -56,6 +56,8 @@ def fake_ha(request: httpx.Request) -> httpx.Response:
     if request.url.path.endswith("/states"):
         return httpx.Response(200, json=[{"entity_id": "ai_task.google_ai_task"}])
     call = json.loads(request.content)
+    if "Kaputtsuppe" in call["instructions"]:
+        return httpx.Response(500, text="API key not valid")
     title = next(t for k, t in AI_TITLES.items() if k in call["instructions"])
     data = {"title": title, "servings": "4", "prep_time": "15", "cook_time": "40", "tags": "Suppe, vegetarisch",
             "body": "@Zwiebel{1}(gewürfelt) in @Öl{2%EL} anschwitzen.\n\n"
@@ -70,6 +72,8 @@ RECIPE_PAGE = """<html><script type="application/ld+json">{"@type":"Recipe","nam
 def fake_web(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/bild.jpg":
         return httpx.Response(200, content=jpeg("darkorange"))
+    if request.url.path == "/kaputt":
+        return httpx.Response(200, html=RECIPE_PAGE.replace("Linsensuppe", "Kaputtsuppe"))
     return httpx.Response(200, html=RECIPE_PAGE)
 
 
@@ -321,6 +325,18 @@ def main(out: Path):
                     expect(page.locator("img.hero")).to_be_visible()  # dish photo from the page
                     expect(page.get_by_text("1,5 l").first).to_be_visible()  # "1,5" from the AI fixed
                     expect(page.get_by_text("koch.example")).to_be_visible()
+
+                    # AI fails: clear message, retry offered, draft without AI only on request
+                    page.goto(base + "#/capture")
+                    page.get_by_role("tab", name="Link").click()
+                    page.get_by_label("Link zum Rezept").fill("https://koch.example/kaputt")
+                    page.get_by_role("button", name="Rezept übernehmen").click()
+                    expect(page.get_by_text("API key not valid")).to_be_visible()
+                    expect(page.get_by_role("button", name="Erneut versuchen")).to_be_visible()
+                    shot("09b-capture-error")
+                    page.get_by_role("button", name="Ohne KI übernehmen").click()
+                    expect(page.get_by_text("Ohne KI erstellt")).to_be_visible()
+                    page.get_by_role("button", name="Abbrechen").click()
 
                     page.goto(base + "#/capture")
                     page.get_by_role("tab", name="Text").click()

@@ -12,6 +12,9 @@
   let previews = $state([]);
   let busy = $state(false);
   let error = $state('');
+  let step = $state('');
+  let failedJob = $state(null);
+  let lastAction = null;
   let fileInput = $state();
 
   $effect(() => localStorage.setItem('capture-mode', mode));
@@ -27,18 +30,64 @@
     previews = files.map((f) => URL.createObjectURL(f));
   }
 
-  async function run(fn) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // Capturing runs as a job in the add-on (the AI may need minutes when overloaded); poll it.
+  async function follow(jobId) {
     busy = true;
     error = '';
+    failedJob = null;
+    sessionStorage.setItem('capture-job', jobId);
     try {
-      const res = await fn();
-      navigate(`#/new?draft=${res.draft}`);
+      for (;;) {
+        const job = await getJson(`api/capture/jobs/${jobId}`);
+        step = job.step;
+        if (job.state === 'done') {
+          sessionStorage.removeItem('capture-job');
+          navigate(`#/new?draft=${job.draft}`);
+          return;
+        }
+        if (job.state === 'error') {
+          sessionStorage.removeItem('capture-job');
+          error = job.message;
+          failedJob = job.can_fallback ? jobId : null;
+          return;
+        }
+        await sleep(1500);
+      }
     } catch (e) {
       error = e.message;
     } finally {
       busy = false;
     }
   }
+
+  async function run(fn) {
+    lastAction = fn;
+    busy = true;
+    error = '';
+    step = '';
+    try {
+      const { job } = await fn();
+      await follow(job);
+    } catch (e) {
+      error = e.message;
+      busy = false;
+    }
+  }
+
+  async function withoutAi() {
+    try {
+      const { draft } = await sendJson('POST', `api/capture/jobs/${failedJob}/fallback`);
+      navigate(`#/new?draft=${draft}`);
+    } catch (e) {
+      error = e.message;
+    }
+  }
+
+  // a job started before the page was left (or the phone locked) is picked up again
+  const pending = sessionStorage.getItem('capture-job');
+  if (pending) follow(pending);
 
   function fromLink() {
     run(() => sendJson('POST', 'api/capture/link', { url }));
@@ -86,7 +135,7 @@
         <textarea bind:value={text} rows="10" disabled={busy}
                   placeholder="Einfach drauflos diktieren oder tippen: Zutaten mit Mengen, dann die Schritte, gern auch Portionen und Zeiten."></textarea>
       </label>
-      <p class="muted small">Zum Diktieren auf der iPhone-Tastatur das Mikrofon antippen.</p>
+      <p class="muted small">Statt zu tippen kannst du auch diktieren, wenn dein Gerät das anbietet.</p>
       <button class="primary" onclick={fromText} disabled={busy || text.trim().length < 20}>Entwurf erstellen</button>
     {:else}
       <p class="muted small">Rezeptkarte oder Buchseite fotografieren – bei mehreren Seiten bis zu 4 Fotos in der richtigen Reihenfolge. Die Fotos bleiben als Vorlage am Rezept.</p>
@@ -105,9 +154,15 @@
     {/if}
 
     {#if busy}
-      <p class="busy" role="status"><span class="spinner" aria-hidden="true"></span> Die KI liest das Rezept … das dauert meist 10 bis 60 Sekunden.</p>
+      <p class="busy" role="status"><span class="spinner" aria-hidden="true"></span> <span>{step || 'Die KI liest das Rezept …'}<br /><span class="muted small-inline">Das dauert meist 10 bis 60 Sekunden. Du kannst die Seite verlassen – der Entwurf wird trotzdem fertig.</span></span></p>
     {/if}
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}
+      <p class="error">{error}</p>
+      <div class="actions left">
+        {#if lastAction}<button onclick={() => run(lastAction)}>Erneut versuchen</button>{/if}
+        {#if failedJob}<button onclick={withoutAi}>Ohne KI übernehmen</button>{/if}
+      </div>
+    {/if}
   </section>
 
   <p class="muted after">Danach siehst du einen Entwurf, den du prüfen und speichern kannst.</p>
@@ -136,6 +191,7 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   .after { font-size: 0.85rem; text-align: center; }
+  .small-inline { font-size: 0.85rem; }
   .other { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
   .other h2 { font-size: 1rem; margin: 0; color: var(--muted); }
   .other .btn { text-align: center; }

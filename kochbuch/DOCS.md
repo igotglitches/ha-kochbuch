@@ -31,8 +31,9 @@ Auf der Startseite unten rechts **+** antippen. Drei Wege, alle mit der KI von H
   (`/media/kochbuch/erfassen`) und löscht sie nach der Erkennung wieder.
 
 Jede Erfassung endet als **Entwurf**: Du prüfst Titel, Mengen und Schritte und speicherst erst dann.
-Unleserliche Stellen markiert die KI mit `[?]`. Ist die KI überlastet, versucht das Add-on es
-automatisch erneut. Entwürfe, die nicht gespeichert werden, verschwinden nach 14 Tagen.
+Unleserliche Stellen markiert die KI mit `[?]`. Ist die KI überlastet, versucht das Add-on es bis zu
+etwa 3 Minuten lang erneut (eine zweite KI-Entität in Home Assistant springt dabei ein). Die Erfassung
+läuft im Add-on weiter, auch wenn du die Seite verlässt. Entwürfe, die nicht gespeichert werden, verschwinden nach 14 Tagen.
 
 ## Rezepte importieren
 

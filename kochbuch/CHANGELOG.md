@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+- KI zuverlässiger (#9): Bei Überlastung („high demand“) bis zu etwa 3 Minuten lang neue Versuche mit wachsenden Pausen; die Seite zeigt, was gerade passiert. Gibt es eine zweite KI-Entität, springt sie ein.
+- Erfassen läuft im Hintergrund weiter, auch wenn die Seite verlassen oder das Handy gesperrt wird.
+- Selbstkontrolle: Fehlen Zutaten oder sind Einheiten als Zutat markiert, bekommt die KI ihre Antwort einmal zur Korrektur zurück.
+- Kein stiller Notbehelf mehr: Bei einem Fehler gibt es „Erneut versuchen“ und – nur auf Wunsch – „Ohne KI übernehmen“.
+- KI erfindet keine Mengen mehr („1 Prise Zimt“), Alternativen („oder Kuhmilch“) bleiben erhalten, Wartezeiten wie „über Nacht“ landen in der Gesamtzeit.
+- Diktier-Hinweis ohne Gerätebezug (#10).
+
 ## 0.3.0
 
 - Neue Seite „Rezept hinzufügen“ (das **+** unten rechts): Rezept per **Link**, **Text/Diktat** oder **Foto** erfassen. Die KI von Home Assistant (`ai_task`) macht daraus einen Cooklang-Entwurf mit markierten Zutaten, Portionen, Zeiten und Tags. (#6)

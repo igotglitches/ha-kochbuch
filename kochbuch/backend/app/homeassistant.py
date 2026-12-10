@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -15,7 +15,8 @@ class AIError(RuntimeError):
 
 # Gemini & co. answer "503 high demand" now and then; that is worth a retry.
 _TRANSIENT = ("503", "UNAVAILABLE", "high demand", "overloaded", "429", "RESOURCE_EXHAUSTED", "timeout")
-AI_RETRY_DELAYS = (3.0, 10.0)
+# about 3 minutes in total: Gemini's "high demand" spells often last longer than a few seconds
+AI_RETRY_DELAYS = (5.0, 10.0, 20.0, 30.0, 45.0, 60.0)
 
 
 @dataclass
@@ -26,10 +27,12 @@ class HAStatus:
 
 
 class HomeAssistant:
-    def __init__(self, base_url: str, token: str | None, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, base_url: str, token: str | None, transport: httpx.AsyncBaseTransport | None = None,
+                 retry_delays: tuple[float, ...] = AI_RETRY_DELAYS):
         self._base_url = base_url.rstrip("/")
         self._token = token
         self._transport = transport
+        self.retry_delays = retry_delays
 
     def _client(self) -> httpx.AsyncClient:
         headers = {"Authorization": f"Bearer {self._token}"} if self._token else {}
@@ -56,40 +59,55 @@ class HomeAssistant:
         instructions: str,
         structure: dict[str, Any] | None = None,
         attachments: list[dict[str, str]] | None = None,
-        entity_id: str | None = None,
-        retry_delays: tuple[float, ...] = AI_RETRY_DELAYS,
+        entity_ids: list[str | None] | None = None,
+        retry_delays: tuple[float, ...] | None = None,
+        on_wait: Callable[[int, int, float], None] | None = None,
     ) -> dict[str, Any]:
-        """Run ai_task.generate_data and return its ``data`` (dict when a structure is given)."""
+        """Run ai_task.generate_data and return its ``data`` (dict when a structure is given).
+
+        ``entity_ids``: tried in order in every round (None = Home Assistant's preferred entity), so a
+        second AI task with another model can step in when the first one is overloaded.
+        Transient errors ("503 high demand") are retried after ``retry_delays``; ``on_wait(round,
+        rounds, delay)`` is called before each pause so the UI can show what is happening.
+        """
         if not self._token:
             raise AIError("Die KI ist nur verfügbar, wenn das Kochbuch als Add-on in Home Assistant läuft.")
-        payload: dict[str, Any] = {"task_name": task_name, "instructions": instructions}
+        delays = self.retry_delays if retry_delays is None else retry_delays
+        targets = entity_ids or [None]
+        base: dict[str, Any] = {"task_name": task_name, "instructions": instructions}
         if structure:
-            payload["structure"] = structure
+            base["structure"] = structure
         if attachments:
-            payload["attachments"] = attachments
-        if entity_id:
-            payload["entity_id"] = entity_id
+            base["attachments"] = attachments
         last = ""
-        for delay in (0.0, *retry_delays):
+        rounds = len(delays) + 1
+        for n, delay in enumerate((0.0, *delays)):
             if delay:
+                if on_wait:
+                    on_wait(n + 1, rounds, delay)
                 await asyncio.sleep(delay)
-            try:
-                async with self._client() as client:
-                    resp = await client.post("/services/ai_task/generate_data", params={"return_response": ""},
-                                             json=payload, timeout=180.0)
-            except httpx.TimeoutException:
-                last = "timeout"
-                continue
-            except httpx.HTTPError as exc:
-                raise AIError(f"Home Assistant nicht erreichbar: {exc}") from exc
-            if resp.is_success:
-                data = (resp.json().get("service_response") or {}).get("data")
-                if data is None:
-                    raise AIError("Die KI hat keine Antwort geliefert.")
-                return data
-            last = resp.text[:500]
-            if not any(t.lower() in last.lower() for t in _TRANSIENT):
-                break
-        if any(t.lower() in last.lower() for t in _TRANSIENT):
-            raise AIError("Die KI ist gerade überlastet. Bitte in ein paar Minuten noch einmal versuchen.")
-        raise AIError(f"Die KI-Anfrage ist fehlgeschlagen: {last or 'unbekannter Fehler'}")
+            for eid in targets:
+                payload = {**base, **({"entity_id": eid} if eid else {})}
+                try:
+                    async with self._client() as client:
+                        resp = await client.post("/services/ai_task/generate_data", params={"return_response": ""},
+                                                 json=payload, timeout=180.0)
+                except httpx.TimeoutException:
+                    last = "timeout"
+                    continue
+                except httpx.HTTPError as exc:
+                    raise AIError(f"Home Assistant nicht erreichbar: {exc}") from exc
+                if resp.is_success:
+                    data = (resp.json().get("service_response") or {}).get("data")
+                    if data is None:
+                        raise AIError("Die KI hat keine Antwort geliefert.")
+                    return data
+                last = resp.text[:500]
+                if not _transient(last):
+                    raise AIError(f"Die KI-Anfrage ist fehlgeschlagen: {last or 'unbekannter Fehler'}")
+        raise AIError("Die KI ist gerade überlastet und hat auch nach mehreren Versuchen nicht geantwortet. "
+                      "Bitte später noch einmal versuchen.")
+
+
+def _transient(text: str) -> bool:
+    return any(t.lower() in text.lower() for t in _TRANSIENT)

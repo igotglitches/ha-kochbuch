@@ -29,6 +29,9 @@ RULES for 'body':
    Without amount: @Salz{{}}. Names with spaces: @rote Zwiebeln{{2}}. Preparation in parentheses directly
    after the braces: @Zwiebel{{1}}(klein geschnitten). Mark each ingredient only ONCE; later mentions are
    plain words.
+   NEVER guess an amount: if the source gives none, the braces stay empty (@Zimt{{}}, @Beeren{{}}), even
+   for spices or toppings. Alternatives and vague hints go into the parentheses:
+   @Mandelmilch{{150%ml}}(oder Kuhmilch), @Zimt{{}}(oder andere Gewürze nach Geschmack).
 3. Numbers with a dot: 1.5, or fractions 1/2. Never a comma.
 4. Cookware with #: #Topf{{}}, #großer Topf{{}}.
 5. Durations with ~: ~{{40%min}}, ~{{1.5%h}}.
@@ -49,7 +52,9 @@ Before answering, check: every ingredient of the source appears once with @ and 
 words remain outside braces; no unit is marked with @.
 
 Other fields: title (as in the source, German), servings (number or empty), prep_time = active work in
-minutes, cook_time = passive cooking/baking/resting in minutes (numbers only, empty if unknown).
+minutes, cook_time = cooking/baking time in minutes, total_time = everything from start to serving in
+minutes INCLUDING waiting, resting, marinating or 'über Nacht' (overnight = 480); fill total_time only
+when it is longer than prep_time + cook_time. Numbers only, empty if unknown.
 {tags_hint}
 {kind_hint}
 RECIPE:
@@ -68,7 +73,9 @@ STRUCTURE: dict[str, Any] = {
     "title": {"description": "Recipe title", "required": True, "selector": {"text": {}}},
     "servings": {"description": "Number of servings", "selector": {"text": {}}},
     "prep_time": {"description": "Active working time in minutes", "selector": {"text": {}}},
-    "cook_time": {"description": "Passive cooking/baking/resting time in minutes", "selector": {"text": {}}},
+    "cook_time": {"description": "Cooking/baking time in minutes", "selector": {"text": {}}},
+    "total_time": {"description": "Total minutes incl. resting/overnight, only if longer than prep+cook",
+                   "selector": {"text": {}}},
     "tags": {"description": "Comma separated tags from the allowed list", "selector": {"text": {}}},
     "body": {"description": "Recipe steps in Cooklang", "required": True, "selector": {"text": {"multiline": True}}},
 }
@@ -86,6 +93,7 @@ def build_instructions(kind: str, recipe: str, allowed_tags: list[str]) -> str:
 
 _BRACES = re.compile(r"\{([^{}]*)\}")
 _INGREDIENT = re.compile(r"@([^@#~{}\n]+?)\{([^{}]*)\}(\([^()\n]*\))?")
+_COOKWARE = re.compile(r"#([^@#~{}\n]+?)\{([^{}]*)\}")
 
 
 def _dot_decimals(body: str) -> str:
@@ -94,18 +102,20 @@ def _dot_decimals(body: str) -> str:
 
 
 def _unmark_repeats(body: str) -> str:
-    """An ingredient marked twice would be counted twice: later mentions become plain words."""
-    seen: set[str] = set()
+    """An ingredient/cookware marked twice would be listed twice: later mentions become plain words."""
+    def unmark(pattern: re.Pattern, text: str) -> str:
+        seen: set[str] = set()
 
-    def repl(m: re.Match) -> str:
-        name = m.group(1).strip()
-        key = name.casefold()
-        if key in seen:
-            return name
-        seen.add(key)
-        return m.group(0)
+        def repl(m: re.Match) -> str:
+            name = m.group(1).strip()
+            if name.casefold() in seen:
+                return name
+            seen.add(name.casefold())
+            return m.group(0)
 
-    return _INGREDIENT.sub(repl, body)
+        return pattern.sub(repl, text)
+
+    return unmark(_COOKWARE, unmark(_INGREDIENT, body))
 
 
 def _minutes(value: Any) -> int | None:
@@ -135,6 +145,9 @@ def draft_from_ai(data: dict[str, Any], allowed_tags: list[str], extra: dict[str
         meta["prep time"] = f"{prep} min"
     if cook:
         meta["cook time"] = f"{cook} min"
+    total = _minutes(data.get("total_time"))
+    if total and total > (prep or 0) + (cook or 0):
+        meta["time required"] = f"{total} min"
     for key, value in (extra or {}).items():
         if value:
             meta[key] = value
@@ -320,3 +333,48 @@ def validate_draft(source: str) -> list[str]:
     if "[?]" in source:
         hints.append("Einige Stellen waren unleserlich und sind mit [?] markiert.")
     return hints
+
+
+# ------------------------------------------------------------------ quality check & repair
+
+_UNIT_WORDS = {"el", "tl", "g", "gr", "gramm", "kg", "ml", "l", "liter", "prise", "prisen", "esslöffel", "teelöffel",
+               "stück", "stk", "dose", "becher", "pck", "pck.", "päckchen", "msp", "tasse", "cup", "tbsp", "tsp"}
+
+
+def quality_problems(source: str, expected_ingredients: list[str] | None = None) -> list[dict[str, str]]:
+    """Check an AI draft. Each problem has a text for the AI (repair round) and one for the user."""
+    try:
+        parsed = cooklang.parse(source)
+    except cooklang.CooklangError as exc:
+        return [{"ai": f"The Cooklang body cannot be parsed: {exc}. Fix the syntax.",
+                 "user": f"Der Entwurf enthält einen Formatfehler: {exc}"}]
+    names = [i["name"] for i in cooklang.ingredients_of(parsed["blocks"])]
+    problems = []
+    if not names:
+        problems.append({"ai": "No ingredient is marked with @. Mark every ingredient with its amount.",
+                         "user": "Die KI hat keine Zutaten erkannt – bitte prüfen."})
+    units = [n for n in names if n.strip().casefold() in _UNIT_WORDS]
+    if units:
+        problems.append({
+            "ai": f"These are units, not ingredients: {', '.join(units)}. Put units inside the braces of the "
+                  "real ingredient, e.g. @Öl{2%EL}.",
+            "user": f"Einheiten wurden als Zutat erkannt: {', '.join(units)}."})
+    if expected_ingredients:
+        real = len(names) - len(units)
+        need = max(1, int(len(expected_ingredients) * 0.7 + 0.999))
+        if real < need:
+            problems.append({
+                "ai": f"Only {real} ingredients are marked, but the source lists {len(expected_ingredients)}: "
+                      + "; ".join(expected_ingredients) + ". Mark every one of them with @ and its amount.",
+                "user": f"Nur {real} von {len(expected_ingredients)} Zutaten erkannt – bitte prüfen."})
+    return problems
+
+
+def repair_instructions(instructions: str, body: str, problems: list[dict[str, str]]) -> str:
+    issues = "\n".join(f"- {p['ai']}" for p in problems)
+    return (f"{instructions}\n\nYOUR PREVIOUS ANSWER (body):\n{body}\n\n"
+            f"It has these problems:\n{issues}\nReturn the complete corrected answer (all fields).")
+
+
+def expected_ingredients(r: dict[str, Any] | None) -> list[str]:
+    return [t for t in (_text(i) for i in (r or {}).get("recipeIngredient") or []) if t]
