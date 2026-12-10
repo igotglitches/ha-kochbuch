@@ -225,6 +225,19 @@
       {/each}
     </section>
 
+    {#if recipe.originals}
+      <section>
+        <h2>Vorlage</h2>
+        <div class="originals">
+          {#each Array.from({ length: recipe.originals }, (_, i) => i + 1) as n}
+            <a href={`api/recipes/${encodeURIComponent(slug)}/original/${n}`} target="_blank" rel="noopener">
+              <img src={`api/recipes/${encodeURIComponent(slug)}/original/${n}`} alt="Vorlage Seite {n}" loading="lazy" />
+            </a>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <section class="photo-actions">
       <input bind:this={fileInput} type="file" accept="image/*" onchange={onPhoto} hidden />
       <button onclick={() => fileInput.click()} disabled={uploading}>
@@ -273,6 +286,8 @@
   }
   .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
+  .originals { display: flex; gap: 10px; overflow-x: auto; }
+  .originals img { height: 160px; width: auto; border-radius: 14px; display: block; }
   .pin { display: grid; place-items: center; color: var(--text); }
   .pin.on { color: var(--accent); background: var(--accent-soft); }
 </style>

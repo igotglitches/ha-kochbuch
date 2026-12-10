@@ -86,9 +86,7 @@
   load();
 </script>
 
-<TopBar title="Kochbuch">
-  <a class="btn ghost" href="#/import">Importieren</a>
-</TopBar>
+<TopBar title="Kochbuch" />
 
 <div class="page">
   {#if pinnedRecipes.length}
@@ -198,7 +196,7 @@
       <h2>Noch keine Rezepte</h2>
       <p class="muted">Leg dein erstes Rezept an oder probier die App mit ein paar Beispielrezepten aus.</p>
       <div class="actions center">
-        <a class="btn primary" href="#/new">Neues Rezept</a>
+        <a class="btn primary" href="#/capture">Rezept hinzufügen</a>
         <a class="btn" href="#/import">Rezepte importieren</a>
         <button onclick={samples} disabled={busy}>Beispielrezepte anlegen</button>
       </div>
@@ -220,7 +218,7 @@
 </div>
 
 {#if recipes.length}
-  <a class="btn primary fab" href="#/new" aria-label="Neues Rezept">+</a>
+  <a class="btn primary fab" href="#/capture" aria-label="Rezept hinzufügen">+</a>
 {/if}
 
 <style>

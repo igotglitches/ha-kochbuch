@@ -1,5 +1,5 @@
 <script>
-  import { getJson } from '../lib/api.js';
+  import { getJson, sendJson } from '../lib/api.js';
   import TopBar from '../components/TopBar.svelte';
 
   let health = $state(null);
@@ -17,6 +17,20 @@
       loading = false;
     }
   }
+  let ai = $state(null);
+  let aiSaved = $state(false);
+  getJson('api/capture/status').then((s) => (ai = s)).catch(() => {});
+
+  async function setAi(e) {
+    aiSaved = false;
+    try {
+      ai.entity = (await sendJson('PUT', 'api/settings/ai', { entity_id: e.currentTarget.value || null })).entity;
+      aiSaved = true;
+    } catch (err) {
+      error = err.message;
+    }
+  }
+
   load();
 </script>
 
@@ -47,10 +61,25 @@
     {/if}
     <button onclick={load} disabled={loading}>Erneut prüfen</button>
   </section>
+
+  {#if ai?.entities?.length}
+    <section class="card">
+      <h2>KI fürs Erfassen</h2>
+      <label class="field">
+        <span>Welche KI liest Links, Texte und Fotos?</span>
+        <select value={ai.entity ?? ''} onchange={setAi}>
+          <option value="">Standard von Home Assistant</option>
+          {#each ai.entities as e}<option value={e}>{e}</option>{/each}
+        </select>
+      </label>
+      {#if aiSaved}<p class="muted">Gespeichert.</p>{/if}
+    </section>
+  {/if}
 </div>
 
 <style>
   h2 { margin-top: 0; }
+  section + section { margin-top: 14px; }
   ul { list-style: none; padding: 0; margin: 0 0 20px; }
   li { padding: 10px 0 10px 32px; position: relative; border-bottom: 1px solid var(--line); }
   li::before { content: '•'; position: absolute; left: 8px; color: var(--muted); }

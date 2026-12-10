@@ -21,6 +21,7 @@ class Settings:
         )
     )
     supervisor_token: str | None = field(default_factory=lambda: os.environ.get("SUPERVISOR_TOKEN"))
+    media_dir: Path = field(default_factory=lambda: Path(os.environ.get("KOCHBUCH_MEDIA", "/media")))
     ha_api_url: str = field(
         default_factory=lambda: os.environ.get("KOCHBUCH_HA_API", "http://supervisor/core/api")
     )

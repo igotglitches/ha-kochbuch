@@ -10,6 +10,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from . import cooklang
+from .capture_api import attach_draft
+from .drafts import Drafts
 from .pins import Pins
 from .samples import SAMPLES
 from .scaling import format_duration, has_imperial, recipe_times, scale_recipe, timer_minutes
@@ -31,6 +33,7 @@ class RecipeIn(BaseModel):
     source: str | None = None
     metadata: dict[str, Any] | None = None
     blocks: list[Block] | None = None
+    draft: str | None = None  # created from a capture draft: take over its photos
 
     def to_source(self, groups: list[dict[str, Any]]) -> str:
         if self.source is not None:
@@ -64,6 +67,7 @@ def build_router(store: RecipeStore) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     pins = Pins(store.root)
+    drafts = Drafts(store.root)
 
     def not_found(slug: str) -> HTTPException:
         return HTTPException(404, f"Rezept „{slug}“ nicht gefunden.")
@@ -147,6 +151,7 @@ def build_router(store: RecipeStore) -> APIRouter:
             "cookware": cooklang.cookware_of(scaled["blocks"]),
             "blocks": scaled["blocks"],
             "photo_version": store.photo_version(slug),
+            "originals": store.originals_count(slug),
             "has_imperial": imperial,
         }
 
@@ -171,6 +176,8 @@ def build_router(store: RecipeStore) -> APIRouter:
             slug = store.create(body.to_source(load_tag_groups(store.root)))
         except cooklang.CooklangError as exc:
             raise HTTPException(422, str(exc))
+        if body.draft:
+            attach_draft(drafts, body.draft, slug, store)
         return {"slug": slug}
 
     @r.put("/recipes/{slug}")
@@ -200,6 +207,16 @@ def build_router(store: RecipeStore) -> APIRouter:
         path = media / ("thumb.jpg" if size == "thumb" else "photo.jpg")
         if not path.is_file():
             raise HTTPException(404, "Kein Foto.")
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=31536000"})
+
+    @r.get("/recipes/{slug}/original/{n}")
+    def get_original(slug: str, n: int):
+        try:
+            path = store.media_dir(slug) / f"original-{n}.jpg"
+        except NotFound:
+            raise not_found(slug)
+        if not path.is_file():
+            raise HTTPException(404, "Keine Vorlage.")
         return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=31536000"})
 
     @r.post("/recipes/{slug}/photo")

@@ -8,6 +8,8 @@ clicks through the main flows in an iPhone-sized viewport (light + dark)
 and writes screenshots. Fails on JS console errors or failed requests.
 """
 
+import io
+import json
 import os
 import socket
 import sys
@@ -19,7 +21,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "kochbuch" / "backend"))
 
+import httpx  # noqa: E402
 import uvicorn  # noqa: E402
+from PIL import Image  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
@@ -38,12 +42,44 @@ def free_port():
     return port
 
 
+def jpeg(color, size=(800, 600)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, color).save(out, "JPEG")
+    return out.getvalue()
+
+
+AI_TITLES = {"web page": "Linsensuppe", "dictated": "Diktierte Gemüsesuppe", "attached photo": "Omas Rezeptkarte"}
+
+
+def fake_ha(request: httpx.Request) -> httpx.Response:
+    """Stands in for Home Assistant: one ai_task entity, answers generate_data like Gemini would."""
+    if request.url.path.endswith("/states"):
+        return httpx.Response(200, json=[{"entity_id": "ai_task.google_ai_task"}])
+    call = json.loads(request.content)
+    title = next(t for k, t in AI_TITLES.items() if k in call["instructions"])
+    data = {"title": title, "servings": "4", "prep_time": "15", "cook_time": "40", "tags": "Suppe, vegetarisch",
+            "body": "@Zwiebel{1}(gewürfelt) in @Öl{2%EL} anschwitzen.\n\n"
+                    "@Tellerlinsen{250%g} und @Gemüsebrühe{1,5%l} dazu, ~{40%min} köcheln."}
+    return httpx.Response(200, json={"service_response": {"data": data}})
+
+
+RECIPE_PAGE = """<html><script type="application/ld+json">{"@type":"Recipe","name":"Linsensuppe","image":"/bild.jpg",
+"recipeIngredient":["250 g Linsen"],"recipeInstructions":"Kochen."}</script></html>"""
+
+
+def fake_web(request: httpx.Request) -> httpx.Response:
+    if request.url.path == "/bild.jpg":
+        return httpx.Response(200, content=jpeg("darkorange"))
+    return httpx.Response(200, html=RECIPE_PAGE)
+
+
 def serve(data_dir: Path, port: int):
     settings = Settings(version="ui-check", data_dir=data_dir,
                         static_dir=ROOT / "kochbuch" / "backend" / "static",
-                        supervisor_token=None, ha_api_url="http://x")
+                        media_dir=data_dir / "media", supervisor_token="fake", ha_api_url="http://ha/api")
     outer = FastAPI()
-    outer.mount(PREFIX, create_app(settings, HomeAssistant("http://x", None)))
+    ha = HomeAssistant("http://ha/api", "fake", transport=httpx.MockTransport(fake_ha))
+    outer.mount(PREFIX, create_app(settings, ha, web_transport=httpx.MockTransport(fake_web)))
     server = uvicorn.Server(uvicorn.Config(outer, port=port, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(50):
@@ -268,9 +304,55 @@ def main(out: Path):
                     expect(page.get_by_text("Koch-/Backzeit")).to_be_visible()
                     expect(page.get_by_text("30 Min.")).to_be_visible()
 
+                if scheme == "light":
+                    # phase 3: capture from link, text and photo -> draft -> recipe
+                    page.goto(base)
+                    page.get_by_role("link", name="Rezept hinzufügen").click()
+                    expect(page.get_by_role("tab", name="Link")).to_be_visible()
+                    shot("09-capture")
+                    page.get_by_label("Link zum Rezept").fill("koch.example/linsensuppe")
+                    page.get_by_role("button", name="Rezept übernehmen").click()
+                    expect(page.get_by_text("Entwurf aus einem Link.")).to_be_visible()
+                    expect(page.get_by_placeholder("z. B. Omas Apfelkuchen")).to_have_value("Linsensuppe")
+                    expect(page.get_by_label("Suppe", exact=True)).to_be_checked()
+                    shot("10-draft-link")
+                    page.get_by_role("button", name="Speichern").click()
+                    expect(page.get_by_role("heading", name="Linsensuppe", level=1)).to_be_visible()
+                    expect(page.locator("img.hero")).to_be_visible()  # dish photo from the page
+                    expect(page.get_by_text("1,5 l").first).to_be_visible()  # "1,5" from the AI fixed
+                    expect(page.get_by_text("koch.example")).to_be_visible()
+
+                    page.goto(base + "#/capture")
+                    page.get_by_role("tab", name="Text").click()
+                    page.get_by_label("Rezept als Text").fill("Gemüsesuppe: Zwiebel anschwitzen, Linsen und Brühe dazu.")
+                    page.get_by_role("button", name="Entwurf erstellen").click()
+                    expect(page.get_by_text("Entwurf aus deinem Text.")).to_be_visible()
+                    page.get_by_role("button", name="Abbrechen").click()  # discard (dialog accepted)
+                    expect(page.get_by_role("tab", name="Text")).to_be_visible()
+
+                    page.get_by_role("tab", name="Foto").click()
+                    page.locator("input[type=file]").set_input_files([
+                        {"name": "karte.jpg", "mimeType": "image/jpeg", "buffer": jpeg("beige", (600, 800))},
+                        {"name": "rueckseite.jpg", "mimeType": "image/jpeg", "buffer": jpeg("wheat", (600, 800))},
+                    ])
+                    expect(page.get_by_alt_text("Seite 2")).to_be_visible()
+                    shot("11-capture-photo")
+                    page.get_by_role("button", name="Rezept erkennen").click()
+                    expect(page.get_by_text("Entwurf aus deinen Fotos.")).to_be_visible()
+                    expect(page.get_by_alt_text("Vorlage Seite 2")).to_be_visible()
+                    shot("12-draft-photo")
+                    page.get_by_role("button", name="Speichern").click()
+                    expect(page.get_by_role("heading", name="Omas Rezeptkarte", level=1)).to_be_visible()
+                    expect(page.get_by_role("heading", name="Vorlage")).to_be_visible()
+                    expect(page.get_by_alt_text("Vorlage Seite 2")).to_be_visible()
+                    shot("13-recipe-original")
+                    for slug in ("linsensuppe", "omas-rezeptkarte"):  # keep counts stable for the dark run
+                        assert page.request.delete(f"{base}api/recipes/{slug}").ok
+
                 page.goto(base)
                 page.get_by_role("link", name="Systeminfo").click()  # moved to the page footer
                 expect(page.get_by_text("Backend antwortet")).to_be_visible()
+                expect(page.get_by_label("Welche KI liest Links, Texte und Fotos?")).to_be_visible()
                 ctx.close()
 
             # desktop: the filter panel must be fully usable with a mouse (no horizontal bands)

@@ -18,9 +18,25 @@ Jedes Rezept ist eine Textdatei im [Cooklang](https://cooklang.org)-Format
 (`/data/recipes/<name>.cook`), Fotos liegen im gleichnamigen Ordner daneben.
 Gelöschte Rezepte landen in `/data/trash` und lassen sich von dort zurückholen.
 
+## Rezepte erfassen
+
+Auf der Startseite unten rechts **+** antippen. Drei Wege, alle mit der KI von Home Assistant
+(`ai_task`, z. B. Google Gemini; Auswahl unter **ⓘ Systeminfo → KI fürs Erfassen**):
+
+- **Link**: Adresse einer Rezeptseite einfügen. Strukturierte Rezeptdaten der Seite (schema.org)
+  werden bevorzugt, sonst liest die KI den Seitentext. Das Foto des Gerichts wird übernommen.
+- **Text**: Rezept frei tippen oder über das Mikrofon der iPhone-Tastatur diktieren.
+- **Foto**: Rezeptkarte oder Buchseite fotografieren, bis zu 4 Seiten. Die Fotos bleiben als
+  „Vorlage“ am Rezept. Dafür legt das Add-on die Fotos kurz in den Medienordner von Home Assistant
+  (`/media/kochbuch/erfassen`) und löscht sie nach der Erkennung wieder.
+
+Jede Erfassung endet als **Entwurf**: Du prüfst Titel, Mengen und Schritte und speicherst erst dann.
+Unleserliche Stellen markiert die KI mit `[?]`. Ist die KI überlastet, versucht das Add-on es
+automatisch erneut. Entwürfe, die nicht gespeichert werden, verschwinden nach 14 Tagen.
+
 ## Rezepte importieren
 
-Auf der Startseite oben **Importieren** antippen, eine oder mehrere `.cook`-Dateien wählen
+Auf der Startseite **+** → **Cooklang-Dateien importieren** antippen, eine oder mehrere `.cook`-Dateien wählen
 und **Importieren** drücken. Bilder mit gleichem Dateinamen (`Käsekuchen.jpg` zu
 `Käsekuchen.cook`) werden zum Rezeptfoto. Vorhandene Rezepte mit gleichem Titel werden nur
 überschrieben, wenn du das ausdrücklich ankreuzt; die alte Fassung landet dann im Papierkorb.

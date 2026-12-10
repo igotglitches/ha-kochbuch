@@ -1,6 +1,7 @@
 <script>
   import { router } from './lib/router.svelte.js';
   import Browse from './views/Browse.svelte';
+  import Capture from './views/Capture.svelte';
   import Cook from './views/Cook.svelte';
   import Editor from './views/Editor.svelte';
   import Import from './views/Import.svelte';
@@ -15,11 +16,13 @@
 {:else if route.name === 'recipe'}
   {#key route.slug}<Recipe slug={route.slug} params={route.params} />{/key}
 {:else if route.name === 'edit'}
-  {#key route.slug}<Editor slug={route.slug} />{/key}
+  {#key route.slug + (route.params.draft ?? '')}<Editor slug={route.slug} draft={route.params.draft ?? null} />{/key}
 {:else if route.name === 'cook'}
   {#key route.slug}<Cook slug={route.slug} params={route.params} />{/key}
 {:else if route.name === 'info'}
   <Info />
+{:else if route.name === 'capture'}
+  <Capture />
 {:else if route.name === 'import'}
   <Import />
 {:else}

@@ -8,7 +8,7 @@
   import TagPicker from '../components/TagPicker.svelte';
   import TopBar from '../components/TopBar.svelte';
 
-  let { slug = null } = $props();
+  let { slug = null, draft = null } = $props();
 
   let loaded = $state(false);
   let loadError = $state('');
@@ -20,15 +20,36 @@
   let form = $state(metaToForm({}));
   let blocks = $state(withIds([{ type: 'step', text: '' }]));
   let tagInfo = $state({ tag_groups: [], tags: [] });
+  let draftInfo = $state(null);
   getJson('api/tags').then((t) => (tagInfo = t)).catch(() => {});
 
-  const back = $derived(slug ? recipeHash(slug) : '#/');
+  const back = $derived(slug ? recipeHash(slug) : draft ? '#/capture' : '#/');
+  const ORIGINS = { link: 'einem Link', text: 'deinem Text', photo: 'deinen Fotos' };
   const stepNumbers = $derived.by(() => {
     let n = 0;
     return blocks.map((b) => (b.type === 'step' ? ++n : 0));
   });
 
+  async function loadDraft() {
+    try {
+      const data = await getJson(`api/drafts/${encodeURIComponent(draft)}`);
+      draftInfo = data;
+      rawText = data.source;
+      if (data.metadata === null) {
+        raw = true;
+      } else {
+        form = metaToForm(data.metadata);
+        blocks = withIds(data.blocks.length ? data.blocks : [{ type: 'step', text: '' }]);
+      }
+      dirty = true;
+      loaded = true;
+    } catch (e) {
+      loadError = e.message;
+    }
+  }
+
   async function load() {
+    if (draft) return loadDraft();
     if (!slug) {
       loaded = true;
       return;
@@ -74,7 +95,7 @@
     saving = true;
     saveError = '';
     try {
-      const body = raw ? { source: rawText } : structured();
+      const body = { ...(raw ? { source: rawText } : structured()), ...(draft ? { draft } : {}) };
       const res = slug
         ? await sendJson('PUT', `api/recipes/${encodeURIComponent(slug)}`, body)
         : await sendJson('POST', 'api/recipes', body);
@@ -87,8 +108,11 @@
     }
   }
 
-  function cancel() {
-    if (dirty && !confirm('Änderungen verwerfen?')) return;
+  async function cancel() {
+    if (draft) {
+      if (!confirm('Entwurf verwerfen?')) return;
+      await sendJson('DELETE', `api/drafts/${encodeURIComponent(draft)}`).catch(() => {});
+    } else if (dirty && !confirm('Änderungen verwerfen?')) return;
     navigate(back, { replace: true });
   }
 
@@ -110,7 +134,7 @@
   load();
 </script>
 
-<TopBar title={slug ? 'Rezept bearbeiten' : 'Neues Rezept'}>
+<TopBar title={slug ? 'Rezept bearbeiten' : draft ? 'Entwurf prüfen' : 'Neues Rezept'}>
   <button class="ghost" onclick={cancel}>Abbrechen</button>
 </TopBar>
 
@@ -120,6 +144,24 @@
   {:else if !loaded}
     <p class="muted">Lade …</p>
   {:else}
+    {#if draftInfo}
+      <section class="card draft-info" aria-label="Entwurf">
+        <p><b>Entwurf aus {ORIGINS[draftInfo.origin] ?? 'der Erfassung'}.</b> Bitte Titel, Mengen und Schritte prüfen – erst mit „Speichern“ kommt das Rezept ins Kochbuch.</p>
+        {#each draftInfo.hints as hint}<p class="hint">⚠ {hint}</p>{/each}
+        {#if draftInfo.originals || draftInfo.has_photo}
+          <div class="draft-images">
+            {#each Array.from({ length: draftInfo.originals }, (_, i) => i + 1) as n}
+              <a href={`api/drafts/${draftInfo.id}/original-${n}.jpg`} target="_blank" rel="noopener">
+                <img src={`api/drafts/${draftInfo.id}/original-${n}.jpg`} alt="Vorlage Seite {n}" />
+              </a>
+            {/each}
+            {#if draftInfo.has_photo}<img src={`api/drafts/${draftInfo.id}/photo.jpg`} alt="Foto des Gerichts" />{/if}
+          </div>
+          {#if draftInfo.originals}<p class="muted small">Zum Vergleichen die Vorlage antippen.</p>{/if}
+        {/if}
+      </section>
+    {/if}
+
     <div class="mode">
       <div class="segmented">
         <button class:active={!raw} onclick={() => raw && toggleRaw()}>Formular</button>
@@ -196,4 +238,9 @@
     background: linear-gradient(transparent, var(--bg) 30%);
   }
   .save-bar .primary { min-width: 140px; }
+  .draft-info { margin-bottom: 14px; background: var(--accent-soft); }
+  .draft-info p { margin: 0 0 8px; }
+  .draft-info .hint { color: var(--bad); }
+  .draft-images { display: flex; gap: 8px; overflow-x: auto; }
+  .draft-images img { height: 120px; width: auto; border-radius: 12px; display: block; }
 </style>

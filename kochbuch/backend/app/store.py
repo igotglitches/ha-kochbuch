@@ -204,6 +204,18 @@ class RecipeStore:
             if media.is_dir():
                 shutil.move(str(media), self.trash / f"{stamp}-{slug}")
 
+    def add_originals(self, slug: str, files: list[Path]) -> None:
+        """Keep the photos a recipe was read from (original-1.jpg, original-2.jpg …)."""
+        media = self.media_dir(slug)
+        media.mkdir(exist_ok=True)
+        start = self.originals_count(slug)
+        for n, f in enumerate(files, start + 1):
+            shutil.copy2(f, media / f"original-{n}.jpg")
+
+    def originals_count(self, slug: str) -> int:
+        media = self.media_dir(slug)
+        return len(list(media.glob("original-*.jpg"))) if media.is_dir() else 0
+
     def set_photo(self, slug: str, data: bytes) -> int:
         from PIL import Image, ImageOps
 

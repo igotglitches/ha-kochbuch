@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Neue Seite „Rezept hinzufügen“ (das **+** unten rechts): Rezept per **Link**, **Text/Diktat** oder **Foto** erfassen. Die KI von Home Assistant (`ai_task`) macht daraus einen Cooklang-Entwurf mit markierten Zutaten, Portionen, Zeiten und Tags. (#6)
+- Link: schema.org-Rezeptdaten werden bevorzugt (z. B. Chefkoch), sonst der Seitentext; Foto des Gerichts, Quelle und Autor werden übernommen. Ohne KI entsteht aus schema.org-Daten ein einfacher Entwurf.
+- Foto: bis zu 4 Seiten; die Fotos bleiben als „Vorlage“ am Rezept.
+- Jede Erfassung endet als Entwurf zum Prüfen; erst „Speichern“ legt das Rezept an.
+- Bei Überlastung der KI („high demand“) automatische Wiederholung.
+- Systeminfo: Auswahl der KI-Entität fürs Erfassen.
+- „Importieren“ ist vom Seitenkopf auf die Seite „Rezept hinzufügen“ umgezogen.
+- Umschalter im Filter sauber zentriert.
+- Add-on braucht Zugriff auf den Medienordner (`media`), um Fotos an die KI zu übergeben.
+
 ## 0.2.10
 
 - Zutatensuche heißt jetzt „Rezeptsuche anhand vorhandener Zutaten“ und steht am Ende des Filterbereichs.

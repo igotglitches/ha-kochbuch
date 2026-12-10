@@ -30,6 +30,7 @@ def test_addon_config():
     assert cfg["panel_icon"] == "mdi:chef-hat"
     assert cfg["homeassistant_api"] is True
     assert cfg["arch"] == ["amd64", "aarch64"]
+    assert {"type": "media", "read_only": False} in cfg["map"]  # photo capture via ai_task attachments
     assert cfg["image"].startswith("ghcr.io/")
     assert isinstance(cfg["version"], str)
 
