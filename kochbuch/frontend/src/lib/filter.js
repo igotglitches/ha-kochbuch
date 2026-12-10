@@ -85,10 +85,11 @@ export function ingredientHits(recipe, terms) {
  *         (faceted search); without tagGroups: ALL selected tags
  * - maxMinutes: total time at most this (recipes without time are hidden); null = any
  * - have: ingredient terms; haveMode 'any' (at least one, most hits first) or 'all' (every term)
+ * - excluded: tags the recipe must NOT have ("ohne Ofen")
  */
 export function filterRecipes(
   recipes,
-  { q = '', statuses = [], tags = [], maxMinutes = null, tagGroups = null, have = [], haveMode = 'any' } = {},
+  { q = '', statuses = [], tags = [], excluded = [], maxMinutes = null, tagGroups = null, have = [], haveMode = 'any' } = {},
 ) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   const selected = new Set(tags);
@@ -101,6 +102,7 @@ export function filterRecipes(
     .filter((r) => maxMinutes === null || (r.total_minutes != null && r.total_minutes <= maxMinutes))
     .filter((r) => !statuses.length || statuses.includes(r.status))
     .filter((r) => facets.every((facet) => facet.some((t) => r.tags.includes(t))))
+    .filter((r) => !excluded.some((t) => r.tags.includes(t)))
     .filter((r) => {
       if (!words.length) return true;
       const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));
@@ -126,10 +128,22 @@ export function loadFilter(json) {
     q: typeof raw.q === 'string' ? raw.q : '',
     statuses: list(raw.statuses),
     tags: list(raw.tags),
+    excluded: list(raw.excluded).filter((t) => !list(raw.tags).includes(t)),
     timeStep: step,
     have: typeof raw.have === 'string' ? raw.have : '',
     haveMode: raw.haveMode === 'all' ? 'all' : 'any',
   };
+}
+
+/** Tag checkbox cycle: off -> included -> excluded -> off. Returns the new lists. */
+export function cycleTag({ tags, excluded }, tag) {
+  if (tags.includes(tag)) return { tags: tags.filter((t) => t !== tag), excluded: [...excluded, tag] };
+  if (excluded.includes(tag)) return { tags, excluded: excluded.filter((t) => t !== tag) };
+  return { tags: [...tags, tag], excluded };
+}
+
+export function tagState(tag, tags, excluded) {
+  return tags.includes(tag) ? 'in' : excluded.includes(tag) ? 'out' : 'off';
 }
 
 export function toggle(list, value) {

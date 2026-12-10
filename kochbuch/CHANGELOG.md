@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2
+
+- Filter: Ein zweiter Klick auf einen Tag schließt ihn aus (✕, z. B. „ohne Ofen“), ein dritter hebt das wieder auf. (#11)
+- Das **+** im runden Knopf unten rechts sitzt jetzt mittig.
+
 ## 0.3.1
 
 - KI zuverlässiger (#9): Bei Überlastung („high demand“) bis zu etwa 3 Minuten lang neue Versuche mit wachsenden Pausen; die Seite zeigt, was gerade passiert. Gibt es eine zweite KI-Entität, springt sie ein.

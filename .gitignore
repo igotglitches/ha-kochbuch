@@ -7,3 +7,4 @@ __pycache__/
 /kochbuch/backend/static/
 /data/
 *.cook
+/ui-shots/

@@ -151,6 +151,8 @@ label.field > span { display: block; font-size: 0.85rem; color: var(--muted); ma
   font-size: 2rem;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
   padding: 0;
+  display: grid;
+  place-items: center;
 }
 
 /* ------------------------------------------------------------ Corners

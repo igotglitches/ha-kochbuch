@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY_TIME, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
+import { ANY_TIME, cycleTag, tagState, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
@@ -72,11 +72,11 @@ describe('helpers', () => {
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);
   });
   it('loads saved filters, also old or broken ones', () => {
-    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1, have: '', haveMode: 'any' });
-    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
+    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1, have: '', haveMode: 'any', excluded: [] });
+    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
     expect(loadFilter('{"timeStep":99}').timeStep).toBe(ANY_TIME);
-    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
-    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
+    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
+    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
   });
   it('formats minutes', () => {
     expect(formatMinutes(45)).toBe('45 Min.');
@@ -127,5 +127,35 @@ describe('ingredient search (what do I have)', () => {
   it('restores the saved search', () => {
     expect(loadFilter('{"have":"Ei","haveMode":"all"}')).toMatchObject({ have: 'Ei', haveMode: 'all' });
     expect(loadFilter('{"haveMode":"x"}')).toMatchObject({ have: '', haveMode: 'any' });
+  });
+});
+
+describe('excluding tags (second click)', () => {
+  it('cycles off -> included -> excluded -> off', () => {
+    let s = { tags: [], excluded: [] };
+    s = cycleTag(s, 'Ofen');
+    expect(s).toEqual({ tags: ['Ofen'], excluded: [] });
+    expect(tagState('Ofen', s.tags, s.excluded)).toBe('in');
+    s = cycleTag(s, 'Ofen');
+    expect(s).toEqual({ tags: [], excluded: ['Ofen'] });
+    expect(tagState('Ofen', s.tags, s.excluded)).toBe('out');
+    s = cycleTag(s, 'Ofen');
+    expect(s).toEqual({ tags: [], excluded: [] });
+    expect(tagState('Ofen', s.tags, s.excluded)).toBe('off');
+  });
+
+  it('hides recipes with an excluded tag', () => {
+    expect(filterRecipes(R, { excluded: ['süß'] }).map((r) => r.title)).toEqual(['Kartoffelsuppe']);
+    expect(filterRecipes(R, { excluded: ['süß', 'suppe'] })).toEqual([]);
+  });
+
+  it('combines with included tags', () => {
+    const groups = [{ name: 'Art', tags: ['backen', 'suppe'] }];
+    expect(filterRecipes(R, { tags: ['süß'], excluded: ['backen'], tagGroups: groups }).map((r) => r.title))
+      .toEqual(['Pfannkuchen']);
+  });
+
+  it('restores excluded tags, never a tag that is also included', () => {
+    expect(loadFilter('{"tags":["a"],"excluded":["a","b",3]}')).toMatchObject({ tags: ['a'], excluded: ['b'] });
   });
 });

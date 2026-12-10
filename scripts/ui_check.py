@@ -142,15 +142,24 @@ def main(out: Path):
                 expect(page.get_by_text(f"{quick} Rezepte")).to_be_visible()
                 slider.press("End")
                 expect(page.locator(".time-value")).to_have_text("beliebig")
-                page.get_by_label("vegetarisch", exact=True).check()
+                page.get_by_label("vegetarisch", exact=True).click()
                 expect(page.get_by_text("4 Rezepte")).to_be_visible()
-                page.get_by_label("Suppe", exact=True).check()  # across groups: all of
+                page.get_by_label("Suppe", exact=True).click()  # across groups: all of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
-                page.get_by_label("Frühstück", exact=True).check()  # within group "Art": one of
+                page.get_by_label("Frühstück", exact=True).click()  # within group "Art": one of
                 expect(page.get_by_text("2 Rezepte")).to_be_visible()
                 expect(page.locator("legend", has_text="Hauptzutat")).to_be_visible()
-                page.get_by_label("Frühstück", exact=True).uncheck()
-                page.get_by_label("Suppe", exact=True).uncheck()
+                # second click excludes (#11): "ohne Frühstück" -> vegetarisch + Suppe, no breakfast = 1
+                page.get_by_label("Frühstück", exact=True).click()
+                expect(page.get_by_label("Frühstück", exact=True)).to_have_attribute("aria-checked", "mixed")
+                expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
+                page.get_by_label("Suppe", exact=True).click()  # Suppe now excluded too
+                page.get_by_label("Suppe", exact=True).click()  # third click: off
+                expect(page.get_by_label("Suppe", exact=True)).to_have_attribute("aria-checked", "false")
+                # vegetarisch (4) without the breakfast recipe
+                expect(page.get_by_text("3 Rezepte")).to_be_visible()
+                shot("02e-exclude")
+                page.get_by_label("Frühstück", exact=True).click()  # off again
                 page.get_by_label("Standard").check()  # statuses: any of
                 expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
                 page.get_by_label("Bewährt").check()
@@ -381,7 +390,7 @@ def main(out: Path):
                 box = page.get_by_label(label, exact=True)
                 box.scroll_into_view_if_needed()  # vertical scrolling is fine, no horizontal bands
                 expect(box).to_be_in_viewport()
-            page.get_by_label("Amerikanisch", exact=True).check()
+            page.get_by_label("Amerikanisch", exact=True).click()
             expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
             page.screenshot(path=str(out / "desktop-filter.png"))
             ctx.close()

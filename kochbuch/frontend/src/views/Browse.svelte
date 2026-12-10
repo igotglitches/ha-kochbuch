@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
+  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -8,6 +8,7 @@
   let q = $state(saved.q);
   let statuses = $state(saved.statuses);
   let tags = $state(saved.tags);
+  let excluded = $state(saved.excluded);
   let timeStep = $state(saved.timeStep);
   let have = $state(saved.have);
   let haveMode = $state(saved.haveMode);
@@ -21,22 +22,22 @@
   const maxMinutes = $derived(TIME_STEPS[timeStep]);
   const tagGroups = $derived(groupTags(data?.tag_groups ?? [], allTags(recipes)));
   const haveTerms = $derived(parseIngredients(have));
-  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes, tagGroups, have: haveTerms, haveMode }));
+  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, excluded, maxMinutes, tagGroups, have: haveTerms, haveMode }));
   const haveHint = (r) => (haveTerms.length > 1 ? `${ingredientHits(r, haveTerms)} von ${haveTerms.length} Zutaten` : '');
   const pinnedSet = $derived(new Set(pinned));
   const pinnedRecipes = $derived(pinned.map((s) => recipes.find((r) => r.slug === s)).filter(Boolean));
   const timeActive = $derived(timeStep !== ANY_TIME);
-  const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0) + (haveTerms.length ? 1 : 0));
+  const activeCount = $derived(statuses.length + tags.length + excluded.length + (timeActive ? 1 : 0) + (haveTerms.length ? 1 : 0));
   const summary = $derived(
     [
       haveTerms.length ? `mit ${haveTerms.join(haveMode === 'all' ? ' + ' : ' oder ')}` : null,
-      timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags]
+      timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags, ...excluded.map((t) => `ohne ${t}`)]
       .filter(Boolean)
       .join(', '),
   );
 
   $effect(() => {
-    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags, timeStep, have, haveMode }));
+    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags, excluded, timeStep, have, haveMode }));
   });
   $effect(() => {
     localStorage.setItem('browse-filter-open', open ? '1' : '0');
@@ -45,6 +46,7 @@
   function resetFilters() {
     statuses = [];
     tags = [];
+    excluded = [];
     timeStep = ANY_TIME;
     have = '';
   }
@@ -57,6 +59,7 @@
       // drop tags that no longer exist (e.g. after deleting a recipe)
       const known = new Set(data.recipes.flatMap((r) => r.tags));
       tags = tags.filter((t) => known.has(t));
+      excluded = excluded.filter((t) => known.has(t));
     } catch (e) {
       error = e.message;
     }
@@ -142,16 +145,39 @@
         </div>
       </fieldset>
       {#if tagGroups.length}
-        <p class="muted hint group-hint">Innerhalb einer Gruppe genügt einer der Haken, die Gruppen werden kombiniert.</p>
+        <p class="muted hint group-hint">Innerhalb einer Gruppe genügt einer der Haken, die Gruppen werden kombiniert. Ein zweiter Klick schließt den Begriff aus (✕), ein dritter hebt das wieder auf.</p>
         {#each tagGroups as group (group.name)}
           <fieldset>
             <legend>{group.name}</legend>
             <div class="checks">
               {#each group.tags as t (t)}
-                <label class="check">
-                  <input type="checkbox" checked={tags.includes(t)} onchange={() => (tags = toggle(tags, t))} />
-                  <span>{t}</span>
-                </label>
+                {@const st = tagState(t, tags, excluded)}
+                <!-- three states: off -> with (✓) -> without (✕); aria "mixed" stands for "excluded" -->
+                <div
+                  class="check tri"
+                  role="checkbox"
+                  tabindex="0"
+                  aria-label={t}
+                  aria-checked={st === 'in' ? 'true' : st === 'out' ? 'mixed' : 'false'}
+                  title={st === 'out' ? `ohne ${t}` : st === 'in' ? `mit ${t}` : t}
+                  onclick={() => ({ tags, excluded } = cycleTag({ tags, excluded }, t))}
+                  onkeydown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      ({ tags, excluded } = cycleTag({ tags, excluded }, t));
+                    }
+                  }}
+                >
+                  <span class="box {st}" aria-hidden="true">
+                    {#if st === 'in'}
+                      <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    {:else if st === 'out'}
+                      <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+                    {/if}
+                  </span>
+                  <span class:struck={st === 'out'}>{t}</span>
+                  {#if st === 'out'}<span class="sr">ausgeschlossen</span>{/if}
+                </div>
               {/each}
             </div>
           </fieldset>
@@ -218,7 +244,12 @@
 </div>
 
 {#if recipes.length}
-  <a class="btn primary fab" href="#/capture" aria-label="Rezept hinzufügen">+</a>
+  <a class="btn primary fab" href="#/capture" aria-label="Rezept hinzufügen">
+    <!-- drawn, not the "+" glyph: font metrics put a text plus off-centre -->
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+      <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+    </svg>
+  </a>
 {/if}
 
 <style>
@@ -251,6 +282,18 @@
   .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
   .check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
   .check input { width: 22px; height: 22px; min-height: 22px; flex: none; accent-color: var(--accent); }
+  .tri { user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .tri:focus { outline: none; }
+  .tri:focus-visible .box { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .box {
+    width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center;
+    border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent); background: var(--card);
+  }
+  .box.in { background: var(--accent); border-color: var(--accent); }
+  .box.out { background: var(--bad); border-color: var(--bad); }
+  .box svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .struck { text-decoration: line-through; text-decoration-color: var(--bad); color: var(--muted); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .filter-actions { display: flex; justify-content: space-between; align-items: center; }
   .link { min-height: 40px; padding: 0 8px; color: var(--accent); }
   .active-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 8px; font-size: 0.9rem; }
