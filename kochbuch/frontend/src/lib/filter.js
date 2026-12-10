@@ -47,6 +47,36 @@ export function groupTags(groups, presentTags, { includeUnused = false } = {}) {
   return out;
 }
 
+// ---------------------------------------------------- "what do I have" search
+
+/** "Hackfleisch, Zwiebeln; Paprika" -> ["Hackfleisch", "Zwiebeln", "Paprika"] */
+export function parseIngredients(text) {
+  return [...new Set(String(text ?? '').split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean))];
+}
+
+// crude German plural/inflection stem: Zwiebeln -> zwiebel, Tomaten -> tomat, Eier -> ei
+function stem(word) {
+  const s = word.replace(/(en|er|n|e|s)$/, '');
+  return s.length >= 2 ? s : word;
+}
+
+/**
+ * Does the user's term match an ingredient name? Longer stems match inside compounds
+ * ("Hackfleisch" in "Rinderhackfleisch"), very short ones only whole words ("Ei" not in "Reis").
+ */
+export function ingredientMatches(term, ingredient) {
+  const t = stem(fold(term).trim());
+  const name = fold(ingredient);
+  if (t.length >= 3) return name.includes(t);
+  return name.split(/[^a-z0-9]+/).some((w) => w && stem(w) === t);
+}
+
+/** How many of the terms does the recipe contain? */
+export function ingredientHits(recipe, terms) {
+  const names = recipe.ingredients || [];
+  return terms.filter((t) => names.some((n) => ingredientMatches(t, n))).length;
+}
+
 /**
  * Filter recipe summaries.
  * - q: free text over title, tags and ingredients (every word must match)
@@ -54,8 +84,12 @@ export function groupTags(groups, presentTags, { includeUnused = false } = {}) {
  * - tags: with tagGroups: in each group ONE of the selected tags, across groups ALL
  *         (faceted search); without tagGroups: ALL selected tags
  * - maxMinutes: total time at most this (recipes without time are hidden); null = any
+ * - have: ingredient terms; haveMode 'any' (at least one, most hits first) or 'all' (every term)
  */
-export function filterRecipes(recipes, { q = '', statuses = [], tags = [], maxMinutes = null, tagGroups = null } = {}) {
+export function filterRecipes(
+  recipes,
+  { q = '', statuses = [], tags = [], maxMinutes = null, tagGroups = null, have = [], haveMode = 'any' } = {},
+) {
   const words = fold(q).split(/\s+/).filter(Boolean);
   const selected = new Set(tags);
   const inGroup = new Set((tagGroups || []).flatMap((g) => g.tags));
@@ -72,7 +106,10 @@ export function filterRecipes(recipes, { q = '', statuses = [], tags = [], maxMi
       const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));
       return words.every((w) => hay.includes(w));
     })
-    .sort((a, b) => a.title.localeCompare(b.title, 'de'));
+    .map((r) => ({ r, hits: have.length ? ingredientHits(r, have) : 0 }))
+    .filter(({ hits }) => !have.length || (haveMode === 'all' ? hits === have.length : hits > 0))
+    .sort((a, b) => b.hits - a.hits || a.r.title.localeCompare(b.r.title, 'de'))
+    .map(({ r }) => r);
 }
 
 /** Restore saved filter state; tolerates older or broken formats. */
@@ -90,6 +127,8 @@ export function loadFilter(json) {
     statuses: list(raw.statuses),
     tags: list(raw.tags),
     timeStep: step,
+    have: typeof raw.have === 'string' ? raw.have : '',
+    haveMode: raw.haveMode === 'all' ? 'all' : 'any',
   };
 }
 

@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, groupTags, loadFilter, timeStepLabel, toggle } from '../lib/filter.js';
+  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, filterRecipes, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -9,6 +9,8 @@
   let statuses = $state(saved.statuses);
   let tags = $state(saved.tags);
   let timeStep = $state(saved.timeStep);
+  let have = $state(saved.have);
+  let haveMode = $state(saved.haveMode);
   let open = $state(localStorage.getItem('browse-filter-open') === '1');
   let data = $state(null);
   let error = $state('');
@@ -18,19 +20,23 @@
   const recipes = $derived(data?.recipes ?? []);
   const maxMinutes = $derived(TIME_STEPS[timeStep]);
   const tagGroups = $derived(groupTags(data?.tag_groups ?? [], allTags(recipes)));
-  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes, tagGroups }));
+  const haveTerms = $derived(parseIngredients(have));
+  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, maxMinutes, tagGroups, have: haveTerms, haveMode }));
+  const haveHint = (r) => (haveTerms.length > 1 ? `${ingredientHits(r, haveTerms)} von ${haveTerms.length} Zutaten` : '');
   const pinnedSet = $derived(new Set(pinned));
   const pinnedRecipes = $derived(pinned.map((s) => recipes.find((r) => r.slug === s)).filter(Boolean));
   const timeActive = $derived(timeStep !== ANY_TIME);
-  const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0));
+  const activeCount = $derived(statuses.length + tags.length + (timeActive ? 1 : 0) + (haveTerms.length ? 1 : 0));
   const summary = $derived(
-    [timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags]
+    [
+      haveTerms.length ? `mit ${haveTerms.join(haveMode === 'all' ? ' + ' : ' oder ')}` : null,
+      timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags]
       .filter(Boolean)
       .join(', '),
   );
 
   $effect(() => {
-    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags, timeStep }));
+    sessionStorage.setItem('browse-filter', JSON.stringify({ q, statuses, tags, timeStep, have, haveMode }));
   });
   $effect(() => {
     localStorage.setItem('browse-filter-open', open ? '1' : '0');
@@ -40,6 +46,7 @@
     statuses = [];
     tags = [];
     timeStep = ANY_TIME;
+    have = '';
   }
 
   async function load() {
@@ -96,6 +103,23 @@
 
   {#if open && recipes.length}
     <section class="card filters" aria-label="Filter">
+      <fieldset>
+        <legend>Zutaten vorhanden</legend>
+        <input
+          type="search"
+          bind:value={have}
+          placeholder="z. B. Hackfleisch, Zwiebeln, Paprika"
+          aria-label="Vorhandene Zutaten, mit Komma getrennt"
+          enterkeyhint="search"
+        />
+        <div class="have-mode">
+          <span class="muted">Rezept enthält</span>
+          <div class="segmented" role="group" aria-label="Wie viele der Zutaten">
+            <button class:active={haveMode === 'any'} aria-pressed={haveMode === 'any'} onclick={() => (haveMode = 'any')}>mindestens eine</button>
+            <button class:active={haveMode === 'all'} aria-pressed={haveMode === 'all'} onclick={() => (haveMode = 'all')}>alle</button>
+          </div>
+        </div>
+      </fieldset>
       <fieldset>
         <legend>Gesamtzeit <span class="muted">bis</span> <b class="time-value">{timeStepLabel(timeStep)}</b></legend>
         <input
@@ -184,7 +208,7 @@
     {:else}
     <p class="muted count">{shown.length} {shown.length === 1 ? 'Rezept' : 'Rezepte'}</p>
     <div class="grid">
-      {#each shown as r (r.slug)}<RecipeCard recipe={r} pinned={pinnedSet.has(r.slug)} />{/each}
+      {#each shown as r (r.slug)}<RecipeCard recipe={r} pinned={pinnedSet.has(r.slug)} hint={haveHint(r)} />{/each}
     </div>
     {/if}
   {/if}
@@ -237,6 +261,8 @@
   .big { font-size: 3.5rem; }
   .center { justify-content: center; }
   .pinned { margin-bottom: 18px; }
+  .have-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; font-size: 0.9rem; }
+  fieldset input[type='search'] { width: 100%; }
   .section-head { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
   .section-head h2 { font-size: 1rem; margin: 0; }
   .foot { text-align: center; padding: 28px 0 96px; font-size: 0.85rem; }

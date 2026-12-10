@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY_TIME, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
+import { ANY_TIME, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
@@ -72,11 +72,11 @@ describe('helpers', () => {
     expect(toggle(['a', 'b'], 'a')).toEqual(['b']);
   });
   it('loads saved filters, also old or broken ones', () => {
-    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1 });
-    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME });
+    expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1, have: '', haveMode: 'any' });
+    expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
     expect(loadFilter('{"timeStep":99}').timeStep).toBe(ANY_TIME);
-    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME });
-    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME });
+    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
+    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any' });
   });
   it('formats minutes', () => {
     expect(formatMinutes(45)).toBe('45 Min.');
@@ -84,4 +84,48 @@ describe('helpers', () => {
     expect(formatMinutes(null)).toBe('');
   });
   it('formats servings', () => expect(formatServings(4.5)).toBe('4,5'));
+});
+
+describe('ingredient search (what do I have)', () => {
+  const H = [
+    { title: 'Chili', status: 'gesammelt', tags: [], ingredients: ['Rinderhackfleisch', 'Zwiebel', 'Kidneybohnen', 'Paprika'] },
+    { title: 'Bolognese', status: 'gesammelt', tags: [], ingredients: ['Hackfleisch', 'rote Zwiebeln', 'Tomaten'] },
+    { title: 'Reispfanne', status: 'gesammelt', tags: [], ingredients: ['Basmatireis', 'Paprika', 'Eier'] },
+    { title: 'Milchreis', status: 'gesammelt', tags: [], ingredients: ['Milch', 'Milchreis', 'Zucker'] },
+  ];
+  const titles = (opts) => filterRecipes(H, opts).map((r) => r.title);
+
+  it('splits the input on commas, semicolons and lines', () => {
+    expect(parseIngredients(' Hackfleisch, Zwiebeln;Paprika\n, ')).toEqual(['Hackfleisch', 'Zwiebeln', 'Paprika']);
+  });
+
+  it('matches plurals, compounds and umlauts', () => {
+    expect(ingredientMatches('Zwiebeln', 'Zwiebel')).toBe(true);
+    expect(ingredientMatches('Zwiebel', 'rote Zwiebeln')).toBe(true);
+    expect(ingredientMatches('Hackfleisch', 'Rinderhackfleisch')).toBe(true);
+    expect(ingredientMatches('Tomate', 'Tomaten')).toBe(true);
+    expect(ingredientMatches('Reis', 'Basmatireis')).toBe(true);
+    expect(ingredientMatches('Ei', 'Eier')).toBe(true);
+    expect(ingredientMatches('Ei', 'Basmatireis')).toBe(false);
+    expect(ingredientMatches('Oel', 'Olivenöl')).toBe(true);
+  });
+
+  it('"any": at least one, recipes with most hits first', () => {
+    expect(titles({ have: ['Hackfleisch', 'Zwiebeln', 'Paprika'] })).toEqual(['Chili', 'Bolognese', 'Reispfanne']);
+    expect(ingredientHits(H[0], ['Hackfleisch', 'Zwiebeln', 'Paprika'])).toBe(3);
+  });
+
+  it('"all": every entered ingredient must be in the recipe (others may be needed too)', () => {
+    expect(titles({ have: ['Hackfleisch', 'Zwiebeln'], haveMode: 'all' })).toEqual(['Bolognese', 'Chili']);
+    expect(titles({ have: ['Hackfleisch', 'Zwiebeln', 'Paprika'], haveMode: 'all' })).toEqual(['Chili']);
+  });
+
+  it('nothing entered: no restriction', () => {
+    expect(titles({ have: [], haveMode: 'all' })).toHaveLength(4);
+  });
+
+  it('restores the saved search', () => {
+    expect(loadFilter('{"have":"Ei","haveMode":"all"}')).toMatchObject({ have: 'Ei', haveMode: 'all' });
+    expect(loadFilter('{"haveMode":"x"}')).toMatchObject({ have: '', haveMode: 'any' });
+  });
 });

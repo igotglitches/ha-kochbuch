@@ -127,6 +127,25 @@ def main(out: Path):
                 total = 4 if scheme == "light" else 5  # the light run imports "Testsuppe"
                 expect(page.get_by_text(f"{total} Rezepte")).to_be_visible()
 
+                # ingredient search (#4): "mindestens eine" vs. "alle"
+                page.get_by_role("button", name="Filter").click()
+                have = page.get_by_label("Vorhandene Zutaten, mit Komma getrennt")
+                have.fill("Zucker, Zwiebeln")
+                expect(page.get_by_text("2 Rezepte")).to_be_visible()  # Rührkuchen, Kartoffelsuppe
+                page.get_by_role("button", name="alle", exact=True).click()
+                expect(page.get_by_text("Keine Rezepte passen zur Suche.")).to_be_visible()
+                have.fill("Ei, Mehl")
+                expect(page.get_by_text("2 Rezepte")).to_be_visible()  # Pfannkuchen, Rührkuchen
+                expect(page.get_by_text("✓ 2 von 2 Zutaten")).to_have_count(2)
+                shot("02d-have")
+                page.get_by_role("button", name="Fertig").click()
+                expect(page.get_by_text("Filter: mit Ei + Mehl")).to_be_visible()
+                page.get_by_role("button", name="Zurücksetzen").click()
+                page.get_by_role("button", name="Filter").click()
+                page.get_by_role("button", name="mindestens eine").click()
+                page.get_by_role("button", name="Fertig").click()
+                expect(page.get_by_text(f"{total} Rezepte")).to_be_visible()
+
                 page.get_by_text("Pfannkuchen").first.click()
                 expect(page.get_by_role("heading", name="Pfannkuchen", level=1)).to_be_visible()
                 page.get_by_role("button", name="Mehr").click()
@@ -259,6 +278,7 @@ def main(out: Path):
             page.get_by_role("button", name="Filter").click()
             for label in ("Amerikanisch", "Frühstück", "Kuchen & Dessert", "Ofen", "Suppe", "vegetarisch"):
                 box = page.get_by_label(label, exact=True)
+                box.scroll_into_view_if_needed()  # vertical scrolling is fine, no horizontal bands
                 expect(box).to_be_in_viewport()
             page.get_by_label("Amerikanisch", exact=True).check()
             expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()

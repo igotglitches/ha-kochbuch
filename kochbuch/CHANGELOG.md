@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.8
+
+- Suche nach vorhandenen Zutaten (Filter → „Zutaten vorhanden“, mit Komma getrennt): Rezept enthält „mindestens eine“ (meiste Treffer zuerst) oder „alle“. Erkennt Mehrzahl und Wortzusammensetzungen (Zwiebeln ↔ Zwiebel, Hackfleisch ↔ Rinderhackfleisch). Karten zeigen „2 von 3 Zutaten“. (#4)
+
 ## 0.2.7
 
 - Rezepte anpinnen (📌 in der Rezeptansicht), auch mehrere. Angepinnte stehen oben auf der Startseite, „Liste leeren“ entfernt alle Pins. Die Liste ist auf allen Geräten gleich. (#1)

@@ -3,7 +3,7 @@
   import { STATUS_LABELS, formatMinutes } from '../lib/filter.js';
   import { recipeHash } from '../lib/routes.js';
 
-  let { recipe, pinned = false } = $props();
+  let { recipe, pinned = false, hint = '' } = $props();
   const img = $derived(photoUrl(recipe.slug, recipe.photo_version, 'thumb'));
   const hue = $derived([...recipe.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));
 </script>
@@ -15,6 +15,7 @@
   </div>
   <div class="body">
     <h3>{recipe.title}</h3>
+    {#if hint}<p class="hint">✓ {hint}</p>{/if}
     {#if recipe.error}<p class="error small">Fehler in der Datei</p>{/if}
     <div class="meta">
       <span class="badge s-{recipe.status}">{STATUS_LABELS[recipe.status] ?? recipe.status}</span>
@@ -49,5 +50,6 @@
   .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 0.8rem; color: var(--muted); }
   .times { display: flex; gap: 4px 10px; flex-wrap: wrap; }
   .times span { white-space: nowrap; }
+  .hint { margin: 0 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
   .small { font-size: 0.8rem; margin: 0 0 4px; }
 </style>
