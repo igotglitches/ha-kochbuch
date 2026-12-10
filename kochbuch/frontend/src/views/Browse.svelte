@@ -182,7 +182,7 @@
       </div>
     </section>
   {:else if activeCount}
-    <p class="active muted">
+    <p class="active-summary muted">
       Filter: <b>{summary}</b>
       <button class="ghost link" onclick={resetFilters}>Zurücksetzen</button>
     </p>
@@ -255,7 +255,7 @@
   .check input { width: 22px; height: 22px; min-height: 22px; flex: none; accent-color: var(--accent); }
   .filter-actions { display: flex; justify-content: space-between; align-items: center; }
   .link { min-height: 40px; padding: 0 8px; color: var(--accent); }
-  .active { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 8px; font-size: 0.9rem; }
+  .active-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 8px; font-size: 0.9rem; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
   .count { font-size: 0.85rem; margin: 4px 0 8px; }
   .empty { text-align: center; padding: 28px 16px; margin-top: 16px; }
