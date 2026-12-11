@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3
+
+- Passt kein Rezept zu allen Filtern, zeigt die Übersicht die Rezepte, die die meisten erfüllen – mit dem Hinweis „Kein Rezept erfüllt alle Filter“ und auf jeder Karte, was fehlt. (#13)
+- In Home Assistant entfällt auf der Startseite die zweite „Kochbuch“-Kopfzeile; die übrigen Seiten haben eine flachere Kopfzeile. (#12)
+- Lange Rezepttitel werden getrennt statt abgeschnitten (Silbentrennung). (#14)
+
 ## 0.3.2
 
 - Filter: Ein zweiter Klick auf einen Tag schließt ihn aus (✕, z. B. „ohne Ofen“), ein dritter hebt das wieder auf. (#11)

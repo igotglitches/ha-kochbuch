@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY_TIME, cycleTag, tagState, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
+import { ANY_TIME, closestRecipes, cycleTag, tagState, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
@@ -157,5 +157,51 @@ describe('excluding tags (second click)', () => {
 
   it('restores excluded tags, never a tag that is also included', () => {
     expect(loadFilter('{"tags":["a"],"excluded":["a","b",3]}')).toMatchObject({ tags: ['a'], excluded: ['b'] });
+  });
+});
+
+describe('closest recipes when nothing matches (#13)', () => {
+  const C = [
+    { title: 'Auflauf', status: 'gesammelt', tags: ['ofen', 'vegetarisch'], ingredients: ['Nudeln', 'Käse'], total_minutes: 60 },
+    { title: 'Salat', status: 'bewährt', tags: ['vegetarisch'], ingredients: ['Gurke'], total_minutes: 10 },
+    { title: 'Braten', status: 'bewährt', tags: ['ofen'], ingredients: ['Rind'], total_minutes: 180 },
+  ];
+
+  it('returns the recipes meeting most criteria, with what they miss', () => {
+    // ofen + vegetarisch + bis 30 Min.: nobody has all three
+    const opts = { tags: ['ofen', 'vegetarisch'], maxMinutes: 30 };
+    expect(filterRecipes(C, opts)).toEqual([]);
+    const res = closestRecipes(C, opts);
+    expect(res.total).toBe(3);
+    expect(res.met).toBe(2);
+    expect(res.recipes.map((x) => x.recipe.title)).toEqual(['Auflauf', 'Salat']);
+    expect(res.recipes[0].missing).toEqual(['bis 30 Min.']);
+    expect(res.recipes[1].missing).toEqual(['ofen']);
+  });
+
+  it('tags in one group form one criterion; excluded tags count each', () => {
+    const groups = [{ name: 'Art', tags: ['ofen', 'vegetarisch'] }];
+    const res = closestRecipes(C, { tags: ['ofen', 'vegetarisch'], excluded: [], statuses: ['standard'], tagGroups: groups });
+    expect(res.total).toBe(2);
+    expect(res.recipes.map((x) => x.recipe.title)).toEqual(['Auflauf', 'Braten', 'Salat']);
+    expect(res.recipes[0].missing).toEqual(['Standard']);
+    const ex = closestRecipes(C, { excluded: ['ofen', 'vegetarisch'], statuses: ['bewährt'] });
+    expect(ex.total).toBe(3);
+    expect(ex.recipes.map((x) => x.recipe.title)).toEqual(['Braten', 'Salat']);
+  });
+
+  it('ingredient terms count one each in "all" mode', () => {
+    const res = closestRecipes(C, { have: ['Nudeln', 'Gurke', 'Rind'], haveMode: 'all' });
+    expect(res.total).toBe(3);
+    expect(res.met).toBe(1);
+    expect(res.recipes).toHaveLength(3);
+    expect(res.recipes[0].missing).toEqual(['mit Gurke', 'mit Rind']);
+  });
+
+  it('a single criterion or nothing met gives no fallback; free text stays strict', () => {
+    expect(closestRecipes(C, { tags: ['suppe'] }).recipes).toEqual([]);
+    expect(closestRecipes(C, { tags: ['suppe'], statuses: ['standard'] }).recipes).toEqual([]);
+    const res = closestRecipes(C, { q: 'salat', tags: ['ofen'], maxMinutes: 30 });
+    expect(res.recipes.map((x) => x.recipe.title)).toEqual(['Salat']);
   });
 });

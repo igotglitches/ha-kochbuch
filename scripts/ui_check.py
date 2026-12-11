@@ -182,7 +182,11 @@ def main(out: Path):
                 have.fill("Zucker, Zwiebeln")
                 expect(page.get_by_text("2 Rezepte")).to_be_visible()  # Rührkuchen, Kartoffelsuppe
                 page.get_by_role("button", name="alle", exact=True).click()
-                expect(page.get_by_text("Keine Rezepte passen zur Suche.")).to_be_visible()
+                # nobody has both: nearest recipes, clearly labelled (#13)
+                expect(page.get_by_text("Kein Rezept erfüllt alle Filter.")).to_be_visible()
+                expect(page.get_by_text("✕ nicht: mit Zwiebeln")).to_be_visible()  # Rührkuchen
+                expect(page.get_by_text("✕ nicht: mit Zucker")).to_be_visible()  # Kartoffelsuppe
+                shot("02f-closest")
                 have.fill("Ei, Mehl")
                 expect(page.get_by_text("2 Rezepte")).to_be_visible()  # Pfannkuchen, Rührkuchen
                 expect(page.get_by_text("✓ 2 von 2 Zutaten")).to_have_count(2)
@@ -393,6 +397,21 @@ def main(out: Path):
             page.get_by_label("Amerikanisch", exact=True).click()
             expect(page.get_by_text("1 Rezept", exact=True)).to_be_visible()
             page.screenshot(path=str(out / "desktop-filter.png"))
+            ctx.close()
+
+            # inside Home Assistant (iframe): no second "Kochbuch" bar on the start page (#12);
+            # long German titles hyphenate instead of being cut off (#14)
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="de-DE")
+            page = ctx.new_page()
+            page.on("console", lambda m: m.type == "error" and problems.append(f"console: {m.text}"))
+            page.goto(base + "api/health")  # same origin, like HA ingress
+            page.set_content(f'<body style="margin:0"><iframe src="{base}" style="border:0;width:390px;height:844px"></iframe></body>')
+            frame = page.frame_locator("iframe")
+            expect(frame.get_by_role("link", name="Pfannkuchen")).to_be_visible()
+            expect(frame.locator("header")).to_be_hidden()
+            page.screenshot(path=str(out / "in-ha-browse.png"))
+            frame.get_by_role("link", name="Systeminfo").click()
+            expect(frame.locator("header")).to_be_visible()  # sub-pages keep their bar (back link)
             ctx.close()
             browser.close()
         if problems:

@@ -114,6 +114,58 @@ export function filterRecipes(
     .map(({ r }) => r);
 }
 
+/**
+ * Soft fallback (#13) when filterRecipes finds nothing: each active filter is one criterion
+ * (time, status, each tag group, each excluded tag; ingredient search is one criterion in
+ * 'any' mode, one per term in 'all' mode). The free-text search stays strict.
+ * Returns the recipes meeting the most criteria (at least one), each with what it misses.
+ */
+export function closestRecipes(
+  recipes,
+  { q = '', statuses = [], tags = [], excluded = [], maxMinutes = null, tagGroups = null, have = [], haveMode = 'any' } = {},
+) {
+  const selected = new Set(tags);
+  const inGroup = new Set((tagGroups || []).flatMap((g) => g.tags));
+  const facets = [
+    ...(tagGroups || []).map((g) => g.tags.filter((t) => selected.has(t))).filter((f) => f.length),
+    ...tags.filter((t) => !inGroup.has(t)).map((t) => [t]),
+  ];
+  const criteria = [];
+  if (maxMinutes !== null)
+    criteria.push({ label: `bis ${timeStepLabel(TIME_STEPS.indexOf(maxMinutes))}`, ok: (r) => r.total_minutes != null && r.total_minutes <= maxMinutes });
+  if (statuses.length)
+    criteria.push({ label: statuses.map((s) => STATUS_LABELS[s] ?? s).join(' oder '), ok: (r) => statuses.includes(r.status) });
+  for (const f of facets) criteria.push({ label: f.join(' oder '), ok: (r) => f.some((t) => r.tags.includes(t)) });
+  for (const t of excluded) criteria.push({ label: `ohne ${t}`, ok: (r) => !r.tags.includes(t) });
+  if (have.length && haveMode === 'all')
+    for (const t of have) criteria.push({ label: `mit ${t}`, ok: (r) => ingredientHits(r, [t]) > 0 });
+  else if (have.length) criteria.push({ label: `mit ${have.join(' oder ')}`, ok: (r) => ingredientHits(r, have) > 0 });
+  const empty = { recipes: [], met: 0, total: criteria.length };
+  if (criteria.length < 2) return empty; // a single criterion cannot be partly met
+
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  const scored = recipes
+    .filter((r) => {
+      if (!words.length) return true;
+      const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));
+      return words.every((w) => hay.includes(w));
+    })
+    .map((r) => {
+      const missing = criteria.filter((c) => !c.ok(r)).map((c) => c.label);
+      return { recipe: r, missing, met: criteria.length - missing.length, hits: have.length ? ingredientHits(r, have) : 0 };
+    });
+  const best = Math.max(0, ...scored.map((s) => s.met));
+  if (!best) return empty;
+  return {
+    recipes: scored
+      .filter((s) => s.met === best)
+      .sort((a, b) => b.hits - a.hits || a.recipe.title.localeCompare(b.recipe.title, 'de'))
+      .map(({ recipe, missing }) => ({ recipe, missing })),
+    met: best,
+    total: criteria.length,
+  };
+}
+
 /** Restore saved filter state; tolerates older or broken formats. */
 export function loadFilter(json) {
   let raw = {};

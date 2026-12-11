@@ -55,7 +55,13 @@ body {
 
 a { color: var(--accent); }
 
-h1, h2, h3 { line-height: 1.2; }
+h1, h2, h3 {
+  line-height: 1.2;
+  /* long German compounds ("Maultaschenauflauf") break with a hyphen instead of being cut off (#14) */
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: break-word;
+}
 
 .page { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
 

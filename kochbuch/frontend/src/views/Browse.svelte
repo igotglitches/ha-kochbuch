@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
+  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, closestRecipes, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -22,7 +22,10 @@
   const maxMinutes = $derived(TIME_STEPS[timeStep]);
   const tagGroups = $derived(groupTags(data?.tag_groups ?? [], allTags(recipes)));
   const haveTerms = $derived(parseIngredients(have));
-  const shown = $derived(filterRecipes(recipes, { q, statuses, tags, excluded, maxMinutes, tagGroups, have: haveTerms, haveMode }));
+  const filterOpts = $derived({ q, statuses, tags, excluded, maxMinutes, tagGroups, have: haveTerms, haveMode });
+  const shown = $derived(filterRecipes(recipes, filterOpts));
+  // nothing matches every filter: show the nearest recipes and say so (#13)
+  const closest = $derived(shown.length ? null : closestRecipes(recipes, filterOpts));
   const haveHint = (r) => (haveTerms.length > 1 ? `${ingredientHits(r, haveTerms)} von ${haveTerms.length} Zutaten` : '');
   const pinnedSet = $derived(new Set(pinned));
   const pinnedRecipes = $derived(pinned.map((s) => recipes.find((r) => r.slug === s)).filter(Boolean));
@@ -89,7 +92,7 @@
   load();
 </script>
 
-<TopBar title="Kochbuch" />
+<TopBar title="Kochbuch" hideInHA />
 
 <div class="page">
   {#if pinnedRecipes.length}
@@ -228,7 +231,17 @@
       </div>
     </div>
   {:else}
-    {#if shown.length === 0}
+    {#if shown.length === 0 && closest?.recipes.length}
+    <div class="near-note" role="status">
+      <b>Kein Rezept erfüllt alle Filter.</b>
+      Diese {closest.recipes.length === 1 ? 'erfüllt' : 'erfüllen'} {closest.met} von {closest.total}:
+    </div>
+    <div class="grid">
+      {#each closest.recipes as { recipe, missing } (recipe.slug)}
+        <RecipeCard {recipe} pinned={pinnedSet.has(recipe.slug)} {missing} />
+      {/each}
+    </div>
+    {:else if shown.length === 0}
     <p class="muted">Keine Rezepte passen zur Suche.</p>
     {:else}
     <p class="muted count">{shown.length} {shown.length === 1 ? 'Rezept' : 'Rezepte'}</p>
@@ -253,6 +266,10 @@
 {/if}
 
 <style>
+  .near-note {
+    margin: 0 0 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--accent-soft); color: var(--text, inherit);
+  }
   .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .search-row input { flex: 1; }
   .filter-btn { flex: none; background: var(--field); }
