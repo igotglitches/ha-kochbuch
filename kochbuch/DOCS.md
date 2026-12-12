@@ -40,10 +40,8 @@ läuft im Add-on weiter, auch wenn du die Seite verlässt. Entwürfe, die nicht 
 Pinne die Rezepte an, die du kochen willst (📌 auf der Rezeptseite). Auf der Startseite erscheint dann
 im Bereich „Angepinnt“ der Knopf **🛒 Einkaufsliste**. Dort siehst du alle Zutaten zusammengefasst:
 gleiche Zutaten werden addiert (auch „Zwiebel“/„Zwiebeln“ oder „weiche Butter“/„Butter“), Packungen und
-Stückzahlen auf ganze Stück aufgerundet. Pro Rezept kannst du die Portionen ändern. Was du schon im Haus
-hast, hakst du ab. Dann setzt ein Tipp die Zutaten auf eine To-do-Liste in Home Assistant (z. B. die
-„Einkaufsliste“); in der Beschreibung jedes Eintrags steht, für welches Rezept er ist. Ohne To-do-Liste
-gibt es **Liste kopieren**.
+Stückzahlen auf ganze Stück aufgerundet. Pro Rezept kannst du die Portionen ändern. **Liste kopieren**
+legt die Liste in die Zwischenablage, eine Zutat pro Zeile – zum Einfügen in deine Einkaufs-App.
 
 ## Rezepte importieren
 

@@ -1,8 +1,5 @@
-"""Shopping list (#15): combine pinned recipes, send to a Home Assistant to-do list."""
+"""Shopping list (#15): combine the ingredients of the pinned recipes."""
 
-import json
-
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -63,38 +60,11 @@ def test_scaling_per_recipe():
     assert by["Zwiebeln"] == "8" and by["Butter"] == "60 g" and by["Brühe"] == "2 l"
 
 
-class FakeHA:
-    def __init__(self):
-        self.added = []
-        self.fail_on = None
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path.endswith("/states"):
-            return httpx.Response(200, json=[
-                {"entity_id": "todo.einkaufsliste", "attributes": {"friendly_name": "Einkaufsliste"}},
-                {"entity_id": "todo.erinnerungen", "attributes": {"friendly_name": "Erinnerungen"}},
-                {"entity_id": "light.kueche", "attributes": {}},
-            ])
-        if request.url.path.endswith("/services/todo/add_item"):
-            body = json.loads(request.content)
-            if body["item"] == self.fail_on:
-                return httpx.Response(400, text="nope")
-            self.added.append(body)
-            return httpx.Response(200, json=[])
-        return httpx.Response(404)
-
-
 @pytest.fixture
-def fake():
-    return FakeHA()
-
-
-@pytest.fixture
-def client(tmp_path, fake):
-    settings = Settings(version="t", data_dir=tmp_path / "data", static_dir=tmp_path / "static",
-                        media_dir=tmp_path / "media", supervisor_token="secret", ha_api_url="http://supervisor/core/api")
-    ha = HomeAssistant("http://supervisor/core/api", "secret", transport=httpx.MockTransport(fake.handler))
-    c = TestClient(create_app(settings, ha))
+def client(tmp_path):
+    settings = Settings(version="t", data_dir=tmp_path, static_dir=tmp_path / "static",
+                        supervisor_token=None, ha_api_url="http://x")
+    c = TestClient(create_app(settings, HomeAssistant("http://x", None)))
     for src in (SUPPE, KUCHEN):
         assert c.post("/api/recipes", json={"source": src}).status_code in (200, 201)
     return c
@@ -111,37 +81,6 @@ def test_preview_combines_and_scales(client):
     assert "3 Zwiebeln" in texts  # 2 (half the soup) + 1
     assert "115 g + 2 EL Butter" in texts
     assert "500 ml Brühe" in texts
-
-
-def test_lists_prefer_einkaufsliste_and_remember_choice(client, fake):
-    data = client.get("/api/shopping/lists").json()
-    assert data["available"] and data["entity"] == "todo.einkaufsliste"
-    assert [x["name"] for x in data["lists"]] == ["Einkaufsliste", "Erinnerungen"]
-    res = client.post("/api/shopping/send", json={"entity_id": "todo.erinnerungen", "items": [
-        {"item": "3 Zwiebeln", "description": "Zwiebelsuppe, Zwiebelkuchen"}, {"item": "Salz"}]})
-    assert res.json() == {"sent": 2, "entity": "todo.erinnerungen"}
-    assert fake.added == [
-        {"entity_id": "todo.erinnerungen", "item": "3 Zwiebeln", "description": "Zwiebelsuppe, Zwiebelkuchen"},
-        {"entity_id": "todo.erinnerungen", "item": "Salz"},
-    ]
-    assert client.get("/api/shopping/lists").json()["entity"] == "todo.erinnerungen"
-
-
-def test_send_errors_are_german(client, fake):
-    assert client.post("/api/shopping/send", json={"entity_id": "light.kueche", "items": [{"item": "x"}]}).status_code == 422
-    fake.fail_on = "Salz"
-    res = client.post("/api/shopping/send", json={"entity_id": "todo.einkaufsliste", "items": [
-        {"item": "Mehl"}, {"item": "Salz"}]})
-    assert res.status_code == 502
-    assert "1 von 2 übertragen" in res.json()["detail"]
-
-
-def test_lists_without_home_assistant(tmp_path):
-    settings = Settings(version="t", data_dir=tmp_path, static_dir=tmp_path / "static",
-                        supervisor_token=None, ha_api_url="http://x")
-    c = TestClient(create_app(settings, HomeAssistant("http://x", None)))
-    data = c.get("/api/shopping/lists").json()
-    assert data["available"] is False and data["lists"] == []
 
 
 def test_preparation_words_do_not_split_items():

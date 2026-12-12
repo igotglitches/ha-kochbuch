@@ -1,6 +1,6 @@
 <script>
   // Shopping list (#15): all ingredients of the pinned recipes, scaled and combined,
-  // sent to a Home Assistant to-do list.
+  // shown as a plain list to copy into a separate shopping app.
   import { getJson, sendJson } from '../lib/api.js';
   import { formatServings } from '../lib/filter.js';
   import TopBar from '../components/TopBar.svelte';
@@ -15,37 +15,14 @@
 
   let pinned = $state(null);
   let servings = $state(readJson('shopping-servings', {})); // slug -> servings (only when changed)
-  let have = $state(readJson('shopping-have', [])); // item keys ticked off as "hab ich schon"
   let preview = $state(null);
-  let todo = $state(null);
-  let entity = $state('');
   let error = $state('');
-  let busy = $state(false);
-  let sent = $state('');
   let copied = $state(false);
 
   const items = $derived(preview?.items ?? []);
-  const haveSet = $derived(new Set(have));
-  // optional ingredients start unticked: buy only on purpose
-  const wanted = $derived(items.filter((i) => !haveSet.has(i.key) && !(i.optional && !have.includes(`+${i.key}`))));
-  const listName = $derived(todo?.lists.find((l) => l.entity_id === entity)?.name ?? entity);
+  const lineOf = (i) => `${i.text}${i.optional ? ' (optional)' : ''}`;
 
   $effect(() => localStorage.setItem('shopping-servings', JSON.stringify(servings)));
-  $effect(() => localStorage.setItem('shopping-have', JSON.stringify(have)));
-
-  function isWanted(item) {
-    return wanted.includes(item);
-  }
-
-  function toggleItem(item) {
-    sent = '';
-    if (item.optional) {
-      const k = `+${item.key}`;
-      have = have.includes(k) ? have.filter((x) => x !== k) : [...have, k];
-    } else {
-      have = haveSet.has(item.key) ? have.filter((x) => x !== item.key) : [...have, item.key];
-    }
-  }
 
   async function load() {
     try {
@@ -53,8 +30,6 @@
       // forget settings of recipes that are no longer pinned
       servings = Object.fromEntries(Object.entries(servings).filter(([s]) => pinned.includes(s)));
       await refresh();
-      todo = await getJson('api/shopping/lists');
-      entity = todo.entity ?? '';
     } catch (e) {
       error = e.message;
     }
@@ -72,7 +47,6 @@
     const next = Math.max(1, Math.round(current) + delta);
     if (next === current) return;
     servings = { ...servings, [recipe.slug]: next === recipe.base_servings ? undefined : next };
-    sent = '';
     try {
       await refresh();
     } catch (e) {
@@ -90,27 +64,9 @@
     }
   }
 
-  async function send() {
-    busy = true;
-    error = '';
-    sent = '';
-    try {
-      const res = await sendJson('POST', 'api/shopping/send', {
-        entity_id: entity,
-        items: wanted.map((i) => ({ item: i.text, description: i.recipes.join(', ') })),
-      });
-      sent = `${res.sent} ${res.sent === 1 ? 'Eintrag' : 'Einträge'} auf „${listName}“ gesetzt.`;
-    } catch (e) {
-      error = e.message;
-    } finally {
-      busy = false;
-    }
-  }
-
   async function copy() {
-    const text = wanted.map((i) => `- ${i.text}`).join('\n');
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(items.map(lineOf).join('\n'));
       copied = true;
       setTimeout(() => (copied = false), 2500);
     } catch {
@@ -155,43 +111,18 @@
     </section>
 
     <section class="card">
-      <h2>Zutaten</h2>
-      <p class="muted hint">Was du schon im Haus hast, einfach abhaken – es kommt dann nicht auf die Liste.</p>
-      <ul class="items">
+      <div class="head">
+        <h2>Zutaten</h2>
+        <button class="primary" onclick={copy} disabled={!items.length}>{copied ? 'Kopiert ✓' : 'Liste kopieren'}</button>
+      </div>
+      <ul class="items" aria-label="Einkaufsliste">
         {#each items as i (i.key)}
           <li>
-            <label class="item" class:off={!isWanted(i)}>
-              <input type="checkbox" checked={isWanted(i)} onchange={() => toggleItem(i)} />
-              <span>
-                <span class="itext">{#if i.quantity}<b class="qty">{i.quantity}</b>{' '}{/if}{i.name}</span>
-                {#if i.optional}<span class="opt"> (optional)</span>{/if}
-                {#if preview.recipes.length > 1}<span class="from">{i.recipes.join(', ')}</span>{/if}
-              </span>
-            </label>
+            <span>{#if i.quantity}<b class="qty">{i.quantity}</b>{' '}{/if}{i.name}{#if i.optional}<span class="muted"> (optional)</span>{/if}</span>
+            {#if preview.recipes.length > 1}<span class="from">{i.recipes.join(', ')}</span>{/if}
           </li>
         {/each}
       </ul>
-    </section>
-
-    <section class="card send">
-      {#if todo?.available && todo.lists.length}
-        <label class="field">
-          <span>Auf welche Liste in Home Assistant?</span>
-          <select bind:value={entity}>
-            {#each todo.lists as l}<option value={l.entity_id}>{l.name}</option>{/each}
-          </select>
-        </label>
-        <button class="primary" onclick={send} disabled={busy || !wanted.length || !entity}>
-          {busy ? 'Übertrage …' : `${wanted.length} ${wanted.length === 1 ? 'Zutat' : 'Zutaten'} auf „${listName}“ setzen`}
-        </button>
-      {:else if todo}
-        <p class="muted">
-          {todo.available ? 'In Home Assistant gibt es keine To-do-Liste.' : todo.detail}
-          Du kannst die Liste kopieren und woanders einfügen.
-        </p>
-      {/if}
-      <button onclick={copy} disabled={!wanted.length}>{copied ? 'Kopiert ✓' : 'Liste kopieren'}</button>
-      {#if sent}<p class="ok" role="status">✓ {sent}</p>{/if}
     </section>
   {/if}
 </div>
@@ -207,15 +138,9 @@
   .stepper b { min-width: 2.5ch; text-align: center; }
   .stepper button { font-size: 1.3rem; }
   .unpin { color: var(--muted); }
-  .hint { margin: 0 0 6px; font-size: 0.85rem; }
-  .item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; cursor: pointer; border-bottom: 1px solid var(--line); }
-  .items li:last-child .item { border-bottom: 0; }
-  .item input { width: 22px; height: 22px; min-height: 22px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
-  .item.off .itext { text-decoration: line-through; color: var(--muted); }
-  .item.off .qty { color: var(--muted); }
-  .opt { color: var(--muted); font-size: 0.85rem; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .head h2 { margin: 0; }
+  .items li { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .items li:last-child { border-bottom: 0; }
   .from { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
-  .send { display: flex; flex-direction: column; gap: 10px; }
-  .send .field { margin: 0; }
-  .ok { color: var(--ok); font-weight: 600; margin: 0; }
 </style>

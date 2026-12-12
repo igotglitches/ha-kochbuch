@@ -48,20 +48,14 @@ def jpeg(color, size=(800, 600)) -> bytes:
     return out.getvalue()
 
 
-TODO_ADDED = []  # items the shopping list sent to the fake to-do list
-
 AI_TITLES = {"web page": "Linsensuppe", "dictated": "Diktierte Gemüsesuppe", "attached photo": "Omas Rezeptkarte"}
 
 
 def fake_ha(request: httpx.Request) -> httpx.Response:
     """Stands in for Home Assistant: one ai_task entity, answers generate_data like Gemini would."""
     if request.url.path.endswith("/states"):
-        return httpx.Response(200, json=[{"entity_id": "ai_task.google_ai_task"},
-                                         {"entity_id": "todo.einkaufsliste", "attributes": {"friendly_name": "Einkaufsliste"}}])
+        return httpx.Response(200, json=[{"entity_id": "ai_task.google_ai_task"}])
     call = json.loads(request.content)
-    if request.url.path.endswith("/services/todo/add_item"):
-        TODO_ADDED.append(call)
-        return httpx.Response(200, json=[])
     if "Kaputtsuppe" in call["instructions"]:
         return httpx.Response(500, text="API key not valid")
     title = next(t for k, t in AI_TITLES.items() if k in call["instructions"])
@@ -254,21 +248,23 @@ def main(out: Path):
                     # shopping list (#15): ingredients of both pinned recipes, combined and scaled
                     pinned.get_by_role("link", name="Einkaufsliste").click()
                     expect(page.get_by_role("heading", name="Zutaten")).to_be_visible()
-                    butter = page.locator("label.item", has_text="Butter")
+                    items = page.get_by_role("list", name="Einkaufsliste").get_by_role("listitem")
+                    butter = items.filter(has_text="Butter")
                     expect(butter).to_have_count(1)  # "melted butter" + "weiche Butter" + "Butter"
-                    expect(butter).to_contain_text("3 tbsp + 260 g")
+                    expect(butter).to_contain_text("3 tbsp + 260 g Butter")
                     expect(butter).to_contain_text("American Pancakes, Einfacher Rührkuchen")
+                    expect(page.get_by_role("checkbox")).to_have_count(0)  # just a list to copy
                     page.get_by_role("button", name="Weniger Portionen: Einfacher Rührkuchen").click()
-                    expect(page.locator("label.item", has_text="Mehl")).to_contain_text("275 g")  # 300 g x 11/12
-                    page.locator("label.item", has_text="Eier").get_by_role("checkbox").uncheck()  # got them
-                    expect(page.locator("label.item.off", has_text="Eier")).to_have_count(1)
+                    expect(items.filter(has_text="Mehl")).to_contain_text("275 g Mehl")  # 300 g x 11/12
+                    expect(items.filter(has_text="Backpulver")).to_contain_text("1 Pck. Backpulver")  # not 0,9
                     shot("05c-shopping")
-                    n = page.locator("label.item:not(.off)").count()
-                    page.get_by_role("button", name=f"{n} Zutaten auf „Einkaufsliste“ setzen").click()
-                    expect(page.get_by_text(f"✓ {n} Einträge auf „Einkaufsliste“ gesetzt.")).to_be_visible()
-                    assert len(TODO_ADDED) == n and all(c["entity_id"] == "todo.einkaufsliste" for c in TODO_ADDED)
-                    assert not any("Eier" in c["item"] for c in TODO_ADDED)
-                    assert any(c["item"] == "275 g Mehl" for c in TODO_ADDED), TODO_ADDED
+                    if engine == "chromium":
+                        ctx.grant_permissions(["clipboard-read", "clipboard-write"])
+                    page.get_by_role("button", name="Liste kopieren").click()
+                    expect(page.get_by_role("button", name="Kopiert ✓")).to_be_visible()
+                    if engine == "chromium":
+                        clip = page.evaluate("navigator.clipboard.readText()")
+                        assert "275 g Mehl" in clip.splitlines() and "1 Pck. Backpulver" in clip.splitlines(), clip
                     page.go_back()
                     page.get_by_role("button", name="Liste leeren").click()
                     expect(page.get_by_role("region", name="Angepinnt")).to_have_count(0)

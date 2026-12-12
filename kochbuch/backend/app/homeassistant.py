@@ -9,10 +9,6 @@ from typing import Any, Callable
 import httpx
 
 
-class HAError(RuntimeError):
-    """A Home Assistant call failed; the message is shown to the user (German)."""
-
-
 class AIError(RuntimeError):
     """The AI task failed; the message is shown to the user (German)."""
 
@@ -111,45 +107,6 @@ class HomeAssistant:
                     raise AIError(f"Die KI-Anfrage ist fehlgeschlagen: {last or 'unbekannter Fehler'}")
         raise AIError("Die KI ist gerade überlastet und hat auch nach mehreren Versuchen nicht geantwortet. "
                       "Bitte später noch einmal versuchen.")
-
-    # -------------------------------------------------------------- to-do lists (shopping list)
-
-    async def todo_lists(self) -> list[dict[str, str]]:
-        """All to-do entities as ``{entity_id, name}``; raises HAError when HA is not reachable."""
-        if not self._token:
-            raise HAError("Home Assistant ist nur erreichbar, wenn das Kochbuch als Add-on läuft.")
-        try:
-            async with self._client() as client:
-                resp = await client.get("/states")
-                resp.raise_for_status()
-                states = resp.json()
-        except httpx.HTTPError as exc:
-            raise HAError(f"Home Assistant nicht erreichbar: {exc}") from exc
-        lists = [
-            {"entity_id": s["entity_id"], "name": (s.get("attributes") or {}).get("friendly_name") or s["entity_id"]}
-            for s in states if s.get("entity_id", "").startswith("todo.")
-        ]
-        return sorted(lists, key=lambda x: x["name"].lower())
-
-    async def add_todo_items(self, entity_id: str, items: list[dict[str, str]]) -> int:
-        """Add items (``{item, description}``) to a to-do list, one service call each. Returns how many."""
-        if not self._token:
-            raise HAError("Home Assistant ist nur erreichbar, wenn das Kochbuch als Add-on läuft.")
-        done = 0
-        async with self._client() as client:
-            for it in items:
-                payload = {"entity_id": entity_id, "item": it["item"]}
-                if it.get("description"):
-                    payload["description"] = it["description"]
-                try:
-                    resp = await client.post("/services/todo/add_item", json=payload)
-                except httpx.HTTPError as exc:
-                    raise HAError(f"Home Assistant nicht erreichbar ({done} von {len(items)} übertragen): {exc}") from exc
-                if not resp.is_success:
-                    raise HAError(f"Die Liste hat den Eintrag „{it['item']}“ abgelehnt "
-                                  f"({done} von {len(items)} übertragen): {resp.text[:300]}")
-                done += 1
-        return done
 
 
 def _transient(text: str) -> bool:

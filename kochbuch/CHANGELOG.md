@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+
+- Einkaufsliste vereinfacht: nur noch die zusammengefasste Liste mit **Liste kopieren** (zum Einfügen in eine andere App); Haken und Senden an Home Assistant entfallen.
+
 ## 0.3.4
 
 - Neu: **Einkaufsliste** (#15). Sobald Rezepte angepinnt sind, fasst sie alle Zutaten zusammen – Portionen pro Rezept einstellbar, Vorhandenes abhaken – und setzt sie auf eine To-do-Liste in Home Assistant (oder „Liste kopieren“).
