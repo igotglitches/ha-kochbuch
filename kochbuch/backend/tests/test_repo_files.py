@@ -51,3 +51,16 @@ def test_readme_has_install_button():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     url = _load("repository.yaml")["url"]
     assert "my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=" + quote(url, safe="") in readme
+
+
+def test_presentation_files_exist():
+    """Store icon/logo, licence and the README images must be in the repo."""
+    for rel in ("LICENSE", "DEVELOPMENT.md", "kochbuch/icon.png", "kochbuch/logo.png", "docs/screenshots.png"):
+        assert (ROOT / rel).is_file(), rel
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/screenshots.png" in readme and "LICENSE" in readme
+
+
+def test_no_private_notes_in_repo():
+    """Working notes with personal details live outside the repository."""
+    assert not (ROOT / "CLAUDE.md").exists() or "CLAUDE.md" in (ROOT / ".gitignore").read_text(encoding="utf-8")

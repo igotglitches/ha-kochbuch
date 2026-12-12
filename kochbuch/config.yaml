@@ -1,7 +1,7 @@
 name: Kochbuch
-version: "0.3.5"
+version: "0.3.6"
 slug: kochbuch
-description: Persönliches digitales Kochbuch mit Kochmodus, Varianten und Zeitplanung
+description: Persönliches digitales Kochbuch – Rezepte per Link, Text oder Foto erfassen, umrechnen und kochen
 url: https://github.com/igotglitches/ha-kochbuch
 arch:
   - amd64

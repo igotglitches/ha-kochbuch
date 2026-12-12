@@ -8,3 +8,6 @@ __pycache__/
 /data/
 *.cook
 /ui-shots/
+# private working notes stay outside the repository
+CLAUDE.md
+CLAUDE.local.md

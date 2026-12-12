@@ -2,12 +2,22 @@
 
 Persönliches digitales Kochbuch für Home Assistant.
 
-## Installation
+## Erste Schritte
 
-1. **Einstellungen → Add-ons → Add-on-Store**, oben rechts **⋮ → Repositories**.
-2. `https://github.com/igotglitches/ha-kochbuch` eintragen, **Hinzufügen**.
-3. Im Store **Kochbuch** öffnen, **Installieren**, danach **Starten**.
-4. **In Seitenleiste anzeigen** einschalten. Das Kochbuch erscheint mit dem Kochmützen-Symbol.
+Nach dem Start **In der Seitenleiste anzeigen** einschalten; das Kochbuch erscheint dann mit dem
+Kochmützen-Symbol. Bei leerem Kochbuch kannst du Beispielrezepte anlegen, eigene Rezepte hinzufügen
+oder `.cook`-Dateien importieren.
+
+## Bedienung
+
+- **Finden:** Suchfeld (Titel, Zutat, Tag) und **Filter**: Gesamtzeit, Status, Tags und
+  „Rezeptsuche anhand vorhandener Zutaten“. Ein Tag-Haken schränkt ein (✓), ein zweiter Klick schließt
+  den Tag aus (✕), ein dritter hebt das auf. Passt kein Rezept zu allen Filtern, zeigt das Kochbuch die
+  Rezepte, die die meisten erfüllen, und auf jeder Karte, was fehlt.
+- **Rezept:** Portionen bzw. Backform ändern rechnet alle Mengen um, US-Einheiten lassen sich metrisch
+  anzeigen. 📌 pinnt das Rezept oben auf die Startseite.
+- **Kochmodus:** „Kochen starten“ zeigt einen Schritt nach dem anderen in großer Schrift, jeweils mit
+  den Zutaten dieses Schritts.
 
 ## Daten
 
@@ -25,7 +35,7 @@ Auf der Startseite unten rechts **+** antippen. Drei Wege, alle mit der KI von H
 
 - **Link**: Adresse einer Rezeptseite einfügen. Strukturierte Rezeptdaten der Seite (schema.org)
   werden bevorzugt, sonst liest die KI den Seitentext. Das Foto des Gerichts wird übernommen.
-- **Text**: Rezept frei tippen oder über das Mikrofon der iPhone-Tastatur diktieren.
+- **Text**: Rezept frei tippen oder mit der Diktierfunktion deines Geräts einsprechen.
 - **Foto**: Rezeptkarte oder Buchseite fotografieren, bis zu 4 Seiten. Die Fotos bleiben als
   „Vorlage“ am Rezept. Dafür legt das Add-on die Fotos kurz in den Medienordner von Home Assistant
   (`/media/kochbuch/erfassen`) und löscht sie nach der Erkennung wieder.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.6
+
+- Eigenes Symbol (Kochmütze) im Add-on-Store, überarbeitete Beschreibung und Anleitung.
+- Lizenz: MIT.
+
 ## 0.3.5
 
 - Einkaufsliste vereinfacht: nur noch die zusammengefasste Liste mit **Liste kopieren** (zum Einfügen in eine andere App); Haken und Senden an Home Assistant entfallen.
