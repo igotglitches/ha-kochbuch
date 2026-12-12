@@ -15,6 +15,7 @@ from .capture_api import build_capture_router
 from .config import Settings
 from .homeassistant import HomeAssistant
 from .recipes_api import build_router
+from .shopping_api import build_shopping_router
 from .store import RecipeStore
 
 
@@ -26,6 +27,7 @@ def create_app(settings: Settings | None = None, ha: HomeAssistant | None = None
     app = FastAPI(title="Kochbuch", version=settings.version, docs_url=None, redoc_url=None)
     app.include_router(build_router(RecipeStore(settings.data_dir)))
     app.include_router(build_capture_router(settings.data_dir, settings.media_dir, ha, web_transport))
+    app.include_router(build_shopping_router(RecipeStore(settings.data_dir), settings.data_dir, ha))
 
     @app.get("/api/health")
     async def health(request: Request) -> dict:

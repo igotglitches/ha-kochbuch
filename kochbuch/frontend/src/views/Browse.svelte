@@ -101,6 +101,7 @@
         <h2>📌 Angepinnt</h2>
         <button class="ghost link" onclick={clearPins}>Liste leeren</button>
       </div>
+      <a class="btn shop" href="#/shopping">🛒 Einkaufsliste</a>
       <div class="grid">
         {#each pinnedRecipes as r (r.slug)}<RecipeCard recipe={r} pinned />{/each}
       </div>
@@ -266,6 +267,7 @@
 {/if}
 
 <style>
+  .shop { margin: 0 0 10px; }
   .near-note {
     margin: 0 0 10px; padding: 10px 12px; border-radius: 12px;
     background: var(--accent-soft); color: var(--text, inherit);

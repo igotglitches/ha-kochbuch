@@ -7,6 +7,7 @@
   import Import from './views/Import.svelte';
   import Info from './views/Info.svelte';
   import Recipe from './views/Recipe.svelte';
+  import Shopping from './views/Shopping.svelte';
 
   const route = $derived(router.route);
 </script>
@@ -21,6 +22,8 @@
   {#key route.slug}<Cook slug={route.slug} params={route.params} />{/key}
 {:else if route.name === 'info'}
   <Info />
+{:else if route.name === 'shopping'}
+  <Shopping />
 {:else if route.name === 'capture'}
   <Capture />
 {:else if route.name === 'import'}

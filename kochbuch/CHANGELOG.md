@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+- Neu: **Einkaufsliste** (#15). Sobald Rezepte angepinnt sind, fasst sie alle Zutaten zusammen – Portionen pro Rezept einstellbar, Vorhandenes abhaken – und setzt sie auf eine To-do-Liste in Home Assistant (oder „Liste kopieren“).
+
 ## 0.3.3
 
 - Passt kein Rezept zu allen Filtern, zeigt die Übersicht die Rezepte, die die meisten erfüllen – mit dem Hinweis „Kein Rezept erfüllt alle Filter“ und auf jeder Karte, was fehlt. (#13)
