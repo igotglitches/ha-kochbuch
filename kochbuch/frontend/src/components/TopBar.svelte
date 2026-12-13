@@ -4,7 +4,11 @@
 
 <header class:hide-in-ha={hideInHA}>
   {#if back}
-    <a class="back" href={back} aria-label="Zurück">‹</a>
+    <a class="back" href={back} aria-label="Zurück">
+      <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true">
+        <path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </a>
   {/if}
   <div class="bar-title">{title}</div>
   <div class="slot">{@render children?.()}</div>
@@ -31,7 +35,7 @@
   .bar-title { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .back {
     width: 44px; height: 44px; display: grid; place-items: center;
-    font-size: 2rem; line-height: 1; text-decoration: none; color: var(--accent);
+    color: var(--accent);
   }
   .slot { display: flex; gap: 8px; }
 </style>
