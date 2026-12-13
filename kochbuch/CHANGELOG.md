@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+
+- Bedienung mit der Tastatur: Man sieht wieder, welcher Button oder welches Feld gerade ausgewählt ist.
+- Etwas mehr Kontrast bei Schrittnummern und markierten Mengen im hellen Modus.
+
 ## 0.4.1
 
 - Weichere Ecken an Kacheln, Buttons und dem Symbol – jetzt auch in Firefox und auf dem iPhone (#16).
