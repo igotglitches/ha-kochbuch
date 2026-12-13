@@ -6,20 +6,27 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm test && npm run build
 
-# Stage 2: Python runtime
-FROM python:3.14-slim
+# Stage 2: build the Rust backend
+FROM rust:1-slim-trixie AS backend
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/backend
+COPY backend/Cargo.toml backend/Cargo.lock ./
+COPY backend/src ./src
+RUN cargo build --release --locked
+
+# Stage 3: runtime
+FROM debian:trixie-slim
 ARG BUILD_VERSION=dev
 ARG BUILD_ARCH=amd64
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    KOCHBUCH_VERSION=${BUILD_VERSION} \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3t64 \
+    && rm -rf /var/lib/apt/lists/*
+ENV KOCHBUCH_VERSION=${BUILD_VERSION} \
     KOCHBUCH_DATA=/data \
     KOCHBUCH_STATIC=/app/static
 
 WORKDIR /app
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
-COPY backend/app ./app
+COPY --from=backend /src/backend/target/release/kochbuch ./kochbuch
 COPY --from=frontend /src/backend/static ./static
 
 LABEL io.hass.type="addon" \
@@ -28,4 +35,4 @@ LABEL io.hass.type="addon" \
       org.opencontainers.image.source="https://github.com/igotglitches/ha-kochbuch"
 
 EXPOSE 8099
-CMD ["python", "-m", "app.run"]
+CMD ["/app/kochbuch"]
