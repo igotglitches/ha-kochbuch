@@ -10,15 +10,18 @@ mod shopping;
 
 use std::collections::HashMap;
 use std::fs;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::Bytes;
+use axum::extract::connect_info::ConnectInfo;
 use axum::extract::multipart::{Field, MultipartRejection};
-use axum::extract::{DefaultBodyLimit, Multipart, State};
+use axum::extract::{Multipart, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use serde::de::DeserializeOwned;
@@ -28,6 +31,7 @@ use tower_http::services::ServeDir;
 use crate::config::Settings;
 use crate::drafts::Drafts;
 use crate::homeassistant::HomeAssistant;
+use crate::netguard;
 use crate::pins::Pins;
 use crate::store::{RecipeStore, StoreError};
 
@@ -48,17 +52,23 @@ pub type Shared = Arc<AppState>;
 const USER_AGENT: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 
+/// The only address Home Assistant's ingress proxy connects from.
+const INGRESS_PROXY: IpAddr = IpAddr::V4(Ipv4Addr::new(172, 30, 32, 2));
+const MAX_FIELDS: usize = 500;
+
+const CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; \
+                   object-src 'none'; base-uri 'none'; frame-ancestors 'self'";
+
 /// Client for loading recipe pages and their photos.
 pub fn web_client() -> reqwest::Client {
+    web_client_builder().build().expect("HTTP client")
+}
+
+pub fn web_client_builder() -> reqwest::ClientBuilder {
     let mut headers = HeaderMap::new();
     headers.insert(header::USER_AGENT, USER_AGENT.parse().unwrap());
     headers.insert(header::ACCEPT_LANGUAGE, "de-DE,de;q=0.9".parse().unwrap());
-    reqwest::Client::builder()
-        .default_headers(headers)
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::limited(20))
-        .build()
-        .expect("HTTP client")
+    netguard::guard(reqwest::Client::builder().default_headers(headers).timeout(Duration::from_secs(20)))
 }
 
 pub fn create_app(settings: Settings, ha: HomeAssistant, web: reqwest::Client) -> Router {
@@ -84,8 +94,35 @@ pub fn create_app(settings: Settings, ha: HomeAssistant, web: reqwest::Client) -
     }
     app.fallback(|| async { ApiError::new(StatusCode::NOT_FOUND, "Not Found") })
         .method_not_allowed_fallback(|| async { ApiError::new(StatusCode::METHOD_NOT_ALLOWED, "Method Not Allowed") })
-        .layer(DefaultBodyLimit::disable()) // photo uploads are limited per file
+        .layer(middleware::map_response(security_headers))
         .with_state(state)
+}
+
+async fn security_headers(mut response: Response) -> Response {
+    let headers = response.headers_mut();
+    for (name, value) in [
+        (header::CONTENT_SECURITY_POLICY, CSP),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "no-referrer"),
+    ] {
+        headers.insert(name, value.parse().unwrap());
+    }
+    response
+}
+
+/// As an add-on, answer nobody but the ingress proxy: it is what checks the login.
+pub fn ingress_only(app: Router) -> Router {
+    app.layer(middleware::from_fn(check_peer))
+}
+
+async fn check_peer(request: Request, next: Next) -> Response {
+    match request.extensions().get::<ConnectInfo<SocketAddr>>() {
+        Some(ConnectInfo(peer)) if peer.ip().to_canonical() == INGRESS_PROXY => next.run(request).await,
+        peer => {
+            eprintln!("rejected request from {:?}: only {INGRESS_PROXY} is allowed", peer.map(|p| p.0.ip()));
+            ApiError::new(StatusCode::FORBIDDEN, "Zugriff nur über Home Assistant.").into_response()
+        }
+    }
 }
 
 async fn health(State(state): State<Shared>, headers: HeaderMap) -> Response {
@@ -204,7 +241,7 @@ async fn read_field(mut field: Field<'_>, limit: usize) -> Result<Upload, ApiErr
     let name = field.name().unwrap_or_default().to_string();
     let filename = field.file_name().map(String::from);
     let mut data = Vec::new();
-    while let Some(chunk) = field.chunk().await.map_err(|e| ApiError::unprocessable(e.body_text()))? {
+    while let Some(chunk) = field.chunk().await.map_err(|e| ApiError::new(e.status(), e.body_text()))? {
         if data.len() <= limit {
             data.extend_from_slice(&chunk[..chunk.len().min(limit + 1 - data.len())]);
         }
@@ -220,10 +257,14 @@ pub async fn uploads(
 ) -> Result<Vec<Upload>, ApiError> {
     let mut multipart = multipart.map_err(|e| ApiError::unprocessable(e.body_text()))?;
     let mut out = Vec::new();
-    while let Some(f) = multipart.next_field().await.map_err(|e| ApiError::unprocessable(e.body_text()))? {
-        let upload = read_field(f, limit).await?;
-        if upload.field == field {
-            out.push(upload);
+    let mut fields = 0;
+    while let Some(f) = multipart.next_field().await.map_err(|e| ApiError::new(e.status(), e.body_text()))? {
+        fields += 1;
+        if fields > MAX_FIELDS {
+            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, "Zu viele Dateien auf einmal."));
+        }
+        if f.name() == Some(field) {
+            out.push(read_field(f, limit).await?);
         }
     }
     Ok(out)

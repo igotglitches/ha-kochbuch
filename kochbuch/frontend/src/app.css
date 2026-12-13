@@ -200,14 +200,17 @@ label.field > span { display: block; font-size: 0.85rem; color: var(--muted); ma
 }
 :is(.card, .sq-card, dialog) { --r: var(--r-card); }
 
-/* text buttons are pills: two end images of fixed aspect plus a band; --h = button height */
-:is(button, .btn):not(.fab, .editable, .link, .icon, .sq, .sq-card, .segmented button) {
-  --c: min(calc(var(--h, var(--tap)) * 0.861), 50%);
-  mask-image: var(--sq-end-l), var(--sq-end-r), linear-gradient(#000 0 0);
-  mask-position: 0 0, 100% 0, center;
-  mask-size: var(--c) 100%, var(--c) 100%, calc(100% - 2 * var(--c) + 1px) 100%;
+/* text buttons are pills: two end images of fixed aspect plus a band; --h = button height.
+   The band is a gradient with transparent ends, not a sized layer: iOS did not draw the sized one (#25). */
+:is(button, .btn):not(.fab, .editable, .link, .icon, .ghost, .sq, .sq-card, .segmented button) {
+  --c: calc(var(--h, var(--tap)) * 0.861);
+  min-width: calc(2 * var(--c));
+  mask-image: var(--sq-end-l), var(--sq-end-r),
+    linear-gradient(90deg, transparent calc(var(--c) - 1px), #000 0, #000 calc(100% - var(--c) + 1px), transparent 0);
+  mask-position: 0 0, 100% 0, 0 0;
+  mask-size: var(--c) 100%, var(--c) 100%, 100% 100%;
 }
-:is(button, .btn):not(.fab, .editable, .link, .icon, .sq, .sq-card, .segmented button):focus-visible {
+:is(button, .btn):not(.fab, .editable, .link, .icon, .ghost, .sq, .sq-card, .segmented button):focus-visible {
   mask-image: none;
   border-radius: 999px;
 }

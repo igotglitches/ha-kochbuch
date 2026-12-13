@@ -75,3 +75,37 @@ async fn unknown_paths_answer_like_fastapi() {
     let r = app.send("PATCH", "/api/recipes").await;
     assert_eq!(r.status, 405);
 }
+
+#[tokio::test]
+async fn every_answer_has_security_headers() {
+    let app = common::app();
+    for uri in ["/", "/api/health", "/nothing"] {
+        let res = app.get(uri).await;
+        for name in ["content-security-policy", "x-content-type-options", "referrer-policy"] {
+            assert!(res.headers.contains_key(name), "{uri}: {name}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn add_on_answers_only_the_ingress_proxy() {
+    use axum::extract::connect_info::ConnectInfo;
+    use std::net::SocketAddr;
+    use tower::ServiceExt;
+    let app = common::app();
+    for (peer, status) in [(Some("172.30.32.2:5000"), 200), (Some("172.30.33.4:5000"), 403), (None, 403)] {
+        let mut req = axum::http::Request::get("/api/health").body(axum::body::Body::empty()).unwrap();
+        if let Some(peer) = peer {
+            req.extensions_mut().insert(ConnectInfo(peer.parse::<SocketAddr>().unwrap()));
+        }
+        let res = kochbuch::ingress_only(app.router.clone()).oneshot(req).await.unwrap();
+        assert_eq!(res.status(), status, "{peer:?}");
+    }
+}
+
+#[tokio::test]
+async fn oversized_json_is_refused() {
+    let app = common::app();
+    let res = app.json("POST", "/api/recipes", serde_json::json!({"source": "x".repeat(3 * 1024 * 1024)})).await;
+    assert_eq!(res.status, 413);
+}

@@ -279,3 +279,21 @@ async fn ai_needs_supervisor() {
     let err = HomeAssistant::new("http://h/api", None).generate_data("t", "i", None, None, &[], |_, _, _| {}).await;
     assert!(err.unwrap_err().0.contains("Add-on"));
 }
+
+#[tokio::test]
+async fn links_into_the_home_network_are_refused() {
+    let (app, _, web) = setup().await;
+    for url in ["http://192.168.1.1/", "http://127.0.0.1:8123/x", "[::ffff:10.0.0.1]"] {
+        let res = app.json("POST", "/api/capture/link", json!({"url": url})).await;
+        assert_eq!(res.status, 422, "{url}: {}", res.text());
+    }
+    let job = run(&app, "/api/capture/link", Some(json!({"url": format!("{web}/intern")})), &[]).await;
+    assert_eq!(job["state"], "error", "{job}");
+}
+
+#[tokio::test]
+async fn huge_web_photo_is_left_out() {
+    let (app, _, web) = setup().await;
+    let job = run(&app, "/api/capture/link", Some(json!({"url": format!("{web}/riesig")})), &[]).await;
+    assert_eq!(job["state"], "done", "{job}");
+}

@@ -3,6 +3,8 @@
 //! Capturing runs as a background job: the AI may need minutes when it is overloaded, and an
 //! iPhone pauses the page meanwhile. The page polls the job; the result is a saved draft.
 
+use crate::netguard;
+use axum::extract::DefaultBodyLimit;
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -41,7 +43,10 @@ pub fn routes() -> Router<Shared> {
         .route("/api/capture/jobs/{job_id}/fallback", post(use_fallback))
         .route("/api/capture/text", post(from_text))
         .route("/api/capture/link", post(from_link))
-        .route("/api/capture/photo", post(from_photo))
+        .route(
+            "/api/capture/photo",
+            post(from_photo).layer(DefaultBodyLimit::max(MAX_PHOTOS * MAX_IMAGE_BYTES + 1_000_000)),
+        )
         .route("/api/drafts/{draft_id}", get(draft).delete(discard))
         .route("/api/drafts/{draft_id}/{name}", get(draft_image))
 }
@@ -430,10 +435,16 @@ async fn load_page(web: &reqwest::Client, url: &str) -> Result<(String, String),
 
 /// The dish photo of a recipe page, if it can be loaded.
 async fn load_photo(web: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
-    let resp = web.get(url).send().await.ok().filter(|r| r.status().is_success())?;
-    let data = resp.bytes().await.ok()?;
-    if data.len() >= MAX_IMAGE_BYTES {
+    if reqwest::Url::parse(url).is_ok_and(|u| netguard::blocked_literal(&u)) {
         return None;
+    }
+    let mut resp = web.get(url).send().await.ok().filter(|r| r.status().is_success())?;
+    let mut data = Vec::new();
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        data.extend_from_slice(&chunk);
+        if data.len() >= MAX_IMAGE_BYTES {
+            return None; // the page decides what is behind the address: stop reading early
+        }
     }
     normalize_jpeg(&data, 1600).ok()
 }
@@ -441,6 +452,9 @@ async fn load_photo(web: &reqwest::Client, url: &str) -> Option<Vec<u8>> {
 async fn from_link(State(state): State<Shared>, body: Bytes) -> ApiResult {
     let body: LinkIn = parse_body(&body)?;
     let url = capture::check_url(&body.url).map_err(ApiError::unprocessable)?;
+    if reqwest::Url::parse(&url).is_ok_and(|u| netguard::blocked_literal(&u)) {
+        return Err(ApiError::unprocessable(netguard::BLOCKED));
+    }
     let job = start(&state, move |state, job| async move {
         set_step(&job, "Die Seite wird geladen …");
         let (page, final_url) = load_page(&state.web, &url).await?;
