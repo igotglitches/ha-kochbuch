@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 /kochbuch/backend/static/
+/kochbuch/backend/target/
 /data/
 *.cook
 /ui-shots/

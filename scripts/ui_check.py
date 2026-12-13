@@ -2,34 +2,31 @@
 
 Usage:  .venv/Scripts/python scripts/ui_check.py <screenshot-dir>
         KB_BROWSER=webkit ... runs the same flow in WebKit (Safari engine, like the iPhone).
-Needs:  pip install playwright && python -m playwright install chromium webkit
-Starts the app with a temporary data dir under /api/hassio_ingress/test/,
+Needs:  pip install playwright pillow && python -m playwright install chromium webkit, and cargo
+Builds and starts the Rust backend with a temporary data dir behind /api/hassio_ingress/test/,
 clicks through the main flows in an iPhone-sized viewport (light + dark)
 and writes screenshots. Fails on JS console errors or failed requests.
 """
 
+import http.client
 import io
 import json
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "kochbuch" / "backend"))
+BACKEND = ROOT / "kochbuch" / "backend"
 
-import httpx  # noqa: E402
-import uvicorn  # noqa: E402
 from PIL import Image  # noqa: E402
-from fastapi import FastAPI  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
-
-from app.config import Settings  # noqa: E402
-from app.homeassistant import HomeAssistant  # noqa: E402
-from app.main import create_app  # noqa: E402
 
 PREFIX = "/api/hassio_ingress/test"
 
@@ -51,55 +48,100 @@ def jpeg(color, size=(800, 600)) -> bytes:
 AI_TITLES = {"web page": "Linsensuppe", "dictated": "Diktierte Gemüsesuppe", "attached photo": "Omas Rezeptkarte"}
 
 
-def fake_ha(request: httpx.Request) -> httpx.Response:
+def fake_ha(method, path, body, headers):
     """Stands in for Home Assistant: one ai_task entity, answers generate_data like Gemini would."""
-    if request.url.path.endswith("/states"):
-        return httpx.Response(200, json=[{"entity_id": "ai_task.google_ai_task"}])
-    call = json.loads(request.content)
+    if path.endswith("/states"):
+        return 200, "application/json", json.dumps([{"entity_id": "ai_task.google_ai_task"}]).encode()
+    call = json.loads(body)
     if "Kaputtsuppe" in call["instructions"]:
-        return httpx.Response(500, text="API key not valid")
+        return 500, "text/plain", b"API key not valid"
     title = next(t for k, t in AI_TITLES.items() if k in call["instructions"])
     data = {"title": title, "servings": "4", "prep_time": "15", "cook_time": "40", "tags": "Suppe, vegetarisch",
             "body": "@Zwiebel{1}(gewürfelt) in @Öl{2%EL} anschwitzen.\n\n"
                     "@Tellerlinsen{250%g} und @Gemüsebrühe{1,5%l} dazu, ~{40%min} köcheln."}
-    return httpx.Response(200, json={"service_response": {"data": data}})
+    return 200, "application/json", json.dumps({"service_response": {"data": data}}).encode()
 
 
 RECIPE_PAGE = """<html><script type="application/ld+json">{"@type":"Recipe","name":"Linsensuppe","image":"/bild.jpg",
 "recipeIngredient":["250 g Linsen"],"recipeInstructions":"Kochen."}</script></html>"""
 
 
-def fake_web(request: httpx.Request) -> httpx.Response:
-    if request.url.path == "/bild.jpg":
-        return httpx.Response(200, content=jpeg("darkorange"))
-    if request.url.path == "/kaputt":
-        return httpx.Response(200, html=RECIPE_PAGE.replace("Linsensuppe", "Kaputtsuppe"))
-    return httpx.Response(200, html=RECIPE_PAGE)
+def fake_web(method, path, body, headers):
+    """The web, reached through HTTP_PROXY (requests arrive as http://koch.example/...)."""
+    path = urlsplit(path).path
+    if path == "/bild.jpg":
+        return 200, "image/jpeg", jpeg("darkorange")
+    page = RECIPE_PAGE.replace("Linsensuppe", "Kaputtsuppe") if path == "/kaputt" else RECIPE_PAGE
+    return 200, "text/html; charset=utf-8", page.encode()
+
+
+def ingress(backend_port: int):
+    """Like the HA ingress proxy: strips the prefix and passes everything else on."""
+    def handle(method, path, body, headers):
+        if not path.startswith(PREFIX):
+            return 404, "text/plain", b"outside ingress"
+        conn = http.client.HTTPConnection("127.0.0.1", backend_port, timeout=60)
+        fwd = {k: v for k, v in headers.items() if k.lower() not in ("host", "connection", "content-length")}
+        conn.request(method, path[len(PREFIX):] or "/", body=body or None, headers=fwd)
+        r = conn.getresponse()
+        data = r.read()
+        conn.close()
+        return r.status, [h for h in r.getheaders() if h[0].lower() not in ("content-length", "transfer-encoding", "connection")], data
+    return handle
+
+
+def start_http(port: int, handle):
+    class Handler(BaseHTTPRequestHandler):
+        def _any(self):
+            body = self.rfile.read(int(self.headers.get("content-length") or 0))
+            status, headers, data = handle(self.command, self.path, body, self.headers)
+            self.send_response(status)
+            for k, v in [("content-type", headers)] if isinstance(headers, str) else headers:
+                self.send_header(k, v)
+            self.send_header("content-length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _any
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
 def serve(data_dir: Path, port: int):
-    settings = Settings(version="ui-check", data_dir=data_dir,
-                        static_dir=ROOT / "kochbuch" / "backend" / "static",
-                        media_dir=data_dir / "media", supervisor_token="fake", ha_api_url="http://ha/api")
-    outer = FastAPI()
-    ha = HomeAssistant("http://ha/api", "fake", transport=httpx.MockTransport(fake_ha))
-    outer.mount(PREFIX, create_app(settings, ha, web_transport=httpx.MockTransport(fake_web)))
-    server = uvicorn.Server(uvicorn.Config(outer, port=port, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
-    for _ in range(50):
+    """Builds and starts the Rust backend behind a simulated ingress prefix on `port`."""
+    subprocess.run(["cargo", "build", "-q"], cwd=BACKEND, check=True)
+    exe = BACKEND / "target" / "debug" / ("kochbuch.exe" if os.name == "nt" else "kochbuch")
+    ha_port, web_port, app_port = free_port(), free_port(), free_port()
+    start_http(ha_port, fake_ha)
+    start_http(web_port, fake_web)
+    env = dict(os.environ, KOCHBUCH_VERSION="ui-check", KOCHBUCH_DATA=str(data_dir),
+               KOCHBUCH_STATIC=str(BACKEND / "static"), KOCHBUCH_MEDIA=str(data_dir / "media"),
+               KOCHBUCH_HA_API=f"http://127.0.0.1:{ha_port}/api", SUPERVISOR_TOKEN="fake",
+               KOCHBUCH_HOST="127.0.0.1", KOCHBUCH_PORT=str(app_port),
+               HTTP_PROXY=f"http://127.0.0.1:{web_port}", NO_PROXY="127.0.0.1,localhost")
+    proc = subprocess.Popen([str(exe)], env=env)
+    for _ in range(100):
         try:
-            socket.create_connection(("127.0.0.1", port), 0.2).close()
-            return server
+            socket.create_connection(("127.0.0.1", app_port), 0.2).close()
+            break
         except OSError:
             time.sleep(0.1)
-    raise RuntimeError("server did not start")
+    else:
+        proc.kill()
+        raise RuntimeError("server did not start")
+    start_http(port, ingress(app_port))
+    return proc
 
 
 def main(out: Path):
     out.mkdir(parents=True, exist_ok=True)
     port = free_port()
     with tempfile.TemporaryDirectory() as tmp:
-        serve(Path(tmp), port)
+        backend = serve(Path(tmp), port)
         base = f"http://127.0.0.1:{port}{PREFIX}/"
         problems = []
         with sync_playwright() as p:
@@ -349,7 +391,7 @@ def main(out: Path):
                     page.get_by_role("link", name="Rezept hinzufügen").click()
                     expect(page.get_by_role("tab", name="Link")).to_be_visible()
                     shot("09-capture")
-                    page.get_by_label("Link zum Rezept").fill("koch.example/linsensuppe")
+                    page.get_by_label("Link zum Rezept").fill("http://koch.example/linsensuppe")  # the fake web is plain HTTP
                     page.get_by_role("button", name="Rezept übernehmen").click()
                     expect(page.get_by_text("Entwurf aus einem Link.")).to_be_visible()
                     expect(page.get_by_placeholder("z. B. Omas Apfelkuchen")).to_have_value("Linsensuppe")
@@ -364,7 +406,7 @@ def main(out: Path):
                     # AI fails: clear message, retry offered, draft without AI only on request
                     page.goto(base + "#/capture")
                     page.get_by_role("tab", name="Link").click()
-                    page.get_by_label("Link zum Rezept").fill("https://koch.example/kaputt")
+                    page.get_by_label("Link zum Rezept").fill("http://koch.example/kaputt")
                     page.get_by_role("button", name="Rezept übernehmen").click()
                     expect(page.get_by_text("API key not valid")).to_be_visible()
                     expect(page.get_by_role("button", name="Erneut versuchen")).to_be_visible()
@@ -436,6 +478,8 @@ def main(out: Path):
             expect(frame.locator("header")).to_be_visible()  # sub-pages keep their bar (back link)
             ctx.close()
             browser.close()
+        backend.terminate()
+        backend.wait()
         if problems:
             print("PROBLEMS:\n" + "\n".join(problems))
             sys.exit(1)

@@ -1,4 +1,5 @@
 frontend/node_modules
 backend/static
 backend/tests
+backend/target
 **/__pycache__

@@ -1,0 +1,33 @@
+[package]
+name = "kochbuch"
+version = "0.0.0" # the add-on version lives in ../config.yaml
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = { version = "0.8.9", features = ["multipart"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+encoding_rs = "0.8.44"
+getrandom = "0.4.4"
+html-escape = "0.3.1"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "json"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "fs", "time", "net"] }
+tower-http = { version = "0.7.1", features = ["fs"] }
+unicode-normalization = "0.1.26"
+url = "2.5.9"
+yaml-rust2 = { version = "0.13.2", default-features = false }
+
+[dev-dependencies]
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
+[profile.release]
+strip = true
+
+# image decoding and resizing are very slow unoptimized; keeps tests fast
+[profile.dev.package."*"]
+opt-level = 3

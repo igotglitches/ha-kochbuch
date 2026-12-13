@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Technischer Umbau: Das Add-on läuft intern mit einer neuen Programmiersprache (Rust). Für dich ändert sich nichts. Falls dir etwas anders vorkommt als vorher, melde es bitte.
+
 ## 0.3.6
 
 - Eigenes Symbol (Kochmütze) im Add-on-Store, überarbeitete Beschreibung und Anleitung.

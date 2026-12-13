@@ -11,17 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
       - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - name: Backend tests
+      - name: Backend checks and tests
         working-directory: kochbuch/backend
         run: |
-          pip install -r requirements-dev.txt
-          pytest -q
+          rustup component add rustfmt clippy
+          cargo fmt --check
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
       - name: Frontend tests and build
         working-directory: kochbuch/frontend
         run: |
@@ -31,7 +30,6 @@ jobs:
 
   build:
     needs: test
-    if: github.event_name != 'pull_request'
     strategy:
       matrix:
         include:
@@ -54,6 +52,7 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -62,7 +61,8 @@ jobs:
         with:
           context: kochbuch
           platforms: ${{ matrix.platform }}
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}   # pull requests only build and test the image
+          load: true
           build-args: |
             BUILD_VERSION=${{ steps.version.outputs.version }}
             BUILD_ARCH=${{ matrix.arch }}
@@ -71,7 +71,7 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/ha-kochbuch-${{ matrix.arch }}:latest
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
-      - name: Smoke test published image
+      - name: Smoke test image
         run: |
           img=ghcr.io/${{ github.repository_owner }}/ha-kochbuch-${{ matrix.arch }}:${{ steps.version.outputs.version }}
           docker run -d --init --name kb -p 8099:8099 "$img"
