@@ -1,6 +1,6 @@
 <script>
   import { getJson, sendJson } from '../lib/api.js';
-  import { ANY_TIME, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, closestRecipes, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
+  import { ANY_TIME, DISLIKED, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, closestRecipes, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
   import TopBar from '../components/TopBar.svelte';
 
@@ -30,11 +30,13 @@
   const pinnedSet = $derived(new Set(pinned));
   const pinnedRecipes = $derived(pinned.map((s) => recipes.find((r) => r.slug === s)).filter(Boolean));
   const timeActive = $derived(timeStep !== ANY_TIME);
-  const activeCount = $derived(statuses.length + tags.length + excluded.length + (timeActive ? 1 : 0) + (haveTerms.length ? 1 : 0));
+  // the default exclusion is not an "active filter": no badge, no summary entry
+  const chosenOut = $derived(excluded.filter((t) => t !== DISLIKED));
+  const activeCount = $derived(statuses.length + tags.length + chosenOut.length + (timeActive ? 1 : 0) + (haveTerms.length ? 1 : 0));
   const summary = $derived(
     [
       haveTerms.length ? `mit ${haveTerms.join(haveMode === 'all' ? ' + ' : ' oder ')}` : null,
-      timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags, ...excluded.map((t) => `ohne ${t}`)]
+      timeActive ? `bis ${timeStepLabel(timeStep)}` : null, ...statuses.map((s) => STATUS_LABELS[s] ?? s), ...tags, ...chosenOut.map((t) => `ohne ${t}`)]
       .filter(Boolean)
       .join(', '),
   );
@@ -49,7 +51,7 @@
   function resetFilters() {
     statuses = [];
     tags = [];
-    excluded = [];
+    excluded = [DISLIKED];
     timeStep = ANY_TIME;
     have = '';
   }
@@ -62,7 +64,7 @@
       // drop tags that no longer exist (e.g. after deleting a recipe)
       const known = new Set(data.recipes.flatMap((r) => r.tags));
       tags = tags.filter((t) => known.has(t));
-      excluded = excluded.filter((t) => known.has(t));
+      excluded = excluded.filter((t) => known.has(t) || t === DISLIKED);
     } catch (e) {
       error = e.message;
     }
@@ -205,7 +207,7 @@
         </div>
       </fieldset>
       <div class="filter-actions">
-        <button class="ghost link" onclick={resetFilters} disabled={!activeCount}>Zurücksetzen</button>
+        <button class="ghost link" onclick={resetFilters} disabled={!activeCount && excluded.includes(DISLIKED)}>Zurücksetzen</button>
         <button onclick={() => (open = false)}>Fertig</button>
       </div>
     </section>

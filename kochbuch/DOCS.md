@@ -12,7 +12,8 @@ oder `.cook`-Dateien importieren.
 
 - **Finden:** Suchfeld (Titel, Zutat, Tag) und **Filter**: Gesamtzeit, Status, Tags und
   „Rezeptsuche anhand vorhandener Zutaten“. Ein Tag-Haken schränkt ein (✓), ein zweiter Klick schließt
-  den Tag aus (✕), ein dritter hebt das auf. Passt kein Rezept zu allen Filtern, zeigt das Kochbuch die
+  den Tag aus (✕), ein dritter hebt das auf.
+  Rezepte mit dem Tag **nicht nochmal** sind von vornherein ausgeblendet. Passt kein Rezept zu allen Filtern, zeigt das Kochbuch die
   Rezepte, die die meisten erfüllen, und auf jeder Karte, was fehlt.
 - **Rezept:** Portionen bzw. Backform ändern rechnet alle Mengen um, US-Einheiten lassen sich metrisch
   anzeigen. 📌 pinnt das Rezept oben auf die Startseite.
