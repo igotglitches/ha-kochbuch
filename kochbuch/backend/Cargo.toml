@@ -27,3 +27,7 @@ tower = { version = "0.5.3", features = ["util"] }
 
 [profile.release]
 strip = true
+
+# image decoding and resizing are very slow unoptimized; keeps tests fast
+[profile.dev.package."*"]
+opt-level = 3

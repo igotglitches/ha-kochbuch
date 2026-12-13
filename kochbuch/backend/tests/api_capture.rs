@@ -17,7 +17,8 @@ async fn run(app: &App, path: &str, body: Option<Value>, files: &[(&str, &str, V
     };
     assert_eq!(res.status, 202, "{}", res.text());
     let job_id = res.json()["job"].as_str().unwrap().to_string();
-    for _ in 0..500 {
+    for _ in 0..6000 {
+        // up to 60 s: photo work is slow on small CI runners
         let mut job = app.get(&format!("/api/capture/jobs/{job_id}")).await.json();
         if job["state"] != "running" {
             job["id"] = job_id.into();
