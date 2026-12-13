@@ -3,15 +3,30 @@
 use std::io::Cursor;
 
 use image::codecs::jpeg::JpegEncoder;
+use image::error::{LimitError, LimitErrorKind};
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
+use image::{DynamicImage, ImageDecoder, ImageError, ImageReader, Limits, RgbImage};
+
+// a 48 MP phone photo is 8064 x 6048 and 150 MB decoded
+const MAX_SIDE: u32 = 12_000;
+const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
 
 pub const NOT_AN_IMAGE: &str = "Die Datei ist kein lesbares Bild.";
 
 /// Decode any supported image and turn it upright (EXIF orientation).
 pub fn decode_upright(data: &[u8]) -> Result<RgbImage, &'static str> {
     let decode = || -> image::ImageResult<DynamicImage> {
-        let mut decoder = ImageReader::new(Cursor::new(data)).with_guessed_format()?.into_decoder()?;
+        let mut reader = ImageReader::new(Cursor::new(data)).with_guessed_format()?;
+        let mut limits = Limits::default();
+        limits.max_image_width = Some(MAX_SIDE);
+        limits.max_image_height = Some(MAX_SIDE);
+        reader.limits(limits);
+        let mut decoder = reader.into_decoder()?;
+        let (width, height) = decoder.dimensions();
+        // checked by hand: not every decoder enforces the limits on this path
+        if width.max(height) > MAX_SIDE || decoder.total_bytes() > MAX_DECODED_BYTES {
+            return Err(ImageError::Limits(LimitError::from_kind(LimitErrorKind::DimensionError)));
+        }
         let orientation = decoder.orientation()?;
         let mut img = DynamicImage::from_decoder(decoder)?;
         img.apply_orientation(orientation);
@@ -58,5 +73,8 @@ mod tests {
         assert_eq!(back.dimensions(), (1600, 1067));
         assert_eq!(thumbnail(&back, 2000).dimensions(), (1600, 1067)); // never enlarged
         assert_eq!(normalize_jpeg(b"nope", 10), Err(NOT_AN_IMAGE));
+        let mut wide = Vec::new();
+        RgbImage::new(MAX_SIDE + 1, 1).write_to(&mut Cursor::new(&mut wide), image::ImageFormat::Png).unwrap();
+        assert_eq!(normalize_jpeg(&wide, 10), Err(NOT_AN_IMAGE));
     }
 }

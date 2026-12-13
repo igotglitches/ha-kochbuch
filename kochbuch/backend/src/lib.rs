@@ -8,6 +8,7 @@ pub mod drafts;
 pub mod homeassistant;
 pub mod images;
 pub mod json_file;
+pub mod netguard;
 pub mod pins;
 pub mod py;
 pub mod samples;
@@ -17,4 +18,4 @@ pub mod store;
 pub mod tags;
 pub mod yaml;
 
-pub use api::{create_app, web_client};
+pub use api::{create_app, ingress_only, web_client, web_client_builder};

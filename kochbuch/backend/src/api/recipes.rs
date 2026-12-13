@@ -1,5 +1,6 @@
 //! REST API for recipes.
 
+use axum::extract::DefaultBodyLimit;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
@@ -27,6 +28,8 @@ use crate::tags::{TagGroup, canonical_tags, load_tag_groups};
 pub const MAX_PHOTO_BYTES: usize = 25 * 1024 * 1024;
 const IMAGE_EXTS: [&str; 6] = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic"];
 
+const MAX_IMPORT_BYTES: usize = 256 * 1024 * 1024; // a whole collection with photos
+
 pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/api/recipes", get(list_recipes).post(create_recipe))
@@ -35,9 +38,12 @@ pub fn routes() -> Router<Shared> {
         .route("/api/tags", get(tags))
         .route("/api/recipes/{slug}", get(get_recipe).put(save_recipe).delete(delete_recipe))
         .route("/api/recipes/{slug}/edit", get(get_for_edit))
-        .route("/api/recipes/{slug}/photo", get(get_photo).post(upload_photo))
+        .route(
+            "/api/recipes/{slug}/photo",
+            get(get_photo).post(upload_photo).layer(DefaultBodyLimit::max(MAX_PHOTO_BYTES + 1_000_000)),
+        )
         .route("/api/recipes/{slug}/original/{n}", get(get_original))
-        .route("/api/import", post(import_files))
+        .route("/api/import", post(import_files).layer(DefaultBodyLimit::max(MAX_IMPORT_BYTES)))
         .route("/api/samples", post(create_samples))
         .route("/api/cooklang/preview", post(preview))
         .route("/api/cooklang/compose", post(compose))

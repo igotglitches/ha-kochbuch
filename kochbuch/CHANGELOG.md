@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+
+- iPhone: Beim Button „Einkaufsliste“ fehlte das Mittelstück (#25).
+- Sicherheit: Das Add-on nimmt nur noch Anfragen von Home Assistant an und begrenzt die Größe von Uploads und Bildern (Import höchstens 256 MB auf einmal).
+- Sicherheit: Rezept-Links, die ins eigene Heimnetz führen, werden nicht mehr geladen.
+
 ## 0.4.2
 
 - Bedienung mit der Tastatur: Man sieht wieder, welcher Button oder welches Feld gerade ausgewählt ist.

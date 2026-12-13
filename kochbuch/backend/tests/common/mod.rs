@@ -129,12 +129,16 @@ pub fn app() -> App {
     App { router, tmp }
 }
 
+/// Stands for a recipe site on the internet; only the test client resolves it.
+pub const FAKE_WEB_HOST: &str = "web.test";
+
 /// App talking to a fake Home Assistant.
 pub fn app_with_ha(ha_url: &str) -> App {
     let tmp = TempDir::new();
     let mut ha = HomeAssistant::new(ha_url, Some("secret".into()));
     ha.retry_delays = vec![0.0, 0.0];
-    let router = kochbuch::create_app(settings(&tmp, Some("secret"), ha_url), ha, kochbuch::web_client());
+    let web = kochbuch::web_client_builder().resolve(FAKE_WEB_HOST, ([127, 0, 0, 1], 0).into()).build().unwrap();
+    let router = kochbuch::create_app(settings(&tmp, Some("secret"), ha_url), ha, web);
     App { router, tmp }
 }
 
@@ -261,6 +265,9 @@ pub async fn fake_web() -> String {
         match uri.path() {
             "/rezept" => html(JSONLD_PAGE.into()),
             "/bild.jpg" => ([("content-type", "image/jpeg")], jpeg(2400, 1600)).into_response(),
+            "/riesig" => html(JSONLD_PAGE.replace("bild.jpg", "riesig.jpg")),
+            "/riesig.jpg" => ([("content-type", "image/jpeg")], vec![0u8; 26 * 1024 * 1024]).into_response(),
+            "/intern" => (StatusCode::FOUND, [("location", "http://127.0.0.1:1/rezept")]).into_response(),
             "/blog" => html(format!(
                 "<html><title>Omas Suppe</title><body><nav>Menü</nav>{}</body></html>",
                 "<p>Zutaten und so.</p>".repeat(30)
@@ -268,5 +275,5 @@ pub async fn fake_web() -> String {
             _ => (StatusCode::NOT_FOUND, "nope").into_response(),
         }
     });
-    serve(router).await
+    serve(router).await.replace("127.0.0.1", FAKE_WEB_HOST)
 }
