@@ -257,7 +257,7 @@
   .tag { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
   .times { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 4px; }
   .source { font-size: 0.9rem; overflow-wrap: anywhere; }
-  .cook { width: 100%; margin: 16px 0; min-height: 56px; font-size: 1.1rem; }
+  .cook { width: 100%; margin: 16px 0; --h: 56px; min-height: 56px; font-size: 1.1rem; }
   .scale { display: flex; flex-direction: column; gap: 10px; }
   .scale-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .stepper { display: flex; align-items: center; gap: 12px; }

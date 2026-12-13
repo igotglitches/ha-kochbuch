@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Weichere Ecken an Kacheln, Buttons und dem Symbol – jetzt auch in Firefox und auf dem iPhone (#16).
+- Buttons mit Beschriftung haben runde Enden.
+- Unter Windows sitzt die Schrift mittiger; der Zurück-Pfeil steht auf einer Höhe mit dem Titel.
+
 ## 0.4.0
 
 - Technischer Umbau: Das Add-on läuft intern mit einer neuen Programmiersprache (Rust). Für dich ändert sich nichts. Falls dir etwas anders vorkommt als vorher, melde es bitte.

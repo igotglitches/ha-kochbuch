@@ -139,7 +139,7 @@
   .ings b { color: var(--accent); }
   .text { font-size: var(--step-size); line-height: 1.5; margin: 0; }
   footer { display: flex; gap: 12px; padding: 12px 16px 16px; max-width: 820px; width: 100%; margin: 0 auto; }
-  footer button { flex: 1; min-height: 64px; font-size: 1.15rem; }
+  footer button { flex: 1; --h: 64px; min-height: 64px; font-size: 1.15rem; }
   .done { text-align: center; margin-top: 10vh; }
   .emoji { font-size: 4rem; }
 </style>
