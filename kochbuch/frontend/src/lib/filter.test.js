@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ANY_TIME, closestRecipes, cycleTag, tagState, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
+import { ANY_TIME, DISLIKED, closestRecipes, cycleTag, tagState, ingredientHits, ingredientMatches, parseIngredients, OTHER_GROUP, TIME_STEPS, allTags, groupTags, filterRecipes, fold, formatMinutes, formatServings, loadFilter, timeStepLabel, toggle } from './filter.js';
 
 const R = [
   { title: 'Kartoffelsuppe', status: 'ausprobiert', tags: ['suppe', 'herzhaft'], ingredients: ['Möhren', 'Sahne'], total_minutes: 55 },
@@ -75,8 +75,8 @@ describe('helpers', () => {
     expect(loadFilter('{"q":"x","statuses":["bewährt"],"tags":["süß"],"timeStep":1}')).toEqual({ q: 'x', statuses: ['bewährt'], tags: ['süß'], timeStep: 1, have: '', haveMode: 'any', excluded: [] });
     expect(loadFilter('{"q":"x","status":"bewährt","tag":"süß"}')).toEqual({ q: 'x', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
     expect(loadFilter('{"timeStep":99}').timeStep).toBe(ANY_TIME);
-    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
-    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [] });
+    expect(loadFilter('kaputt')).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [DISLIKED] });
+    expect(loadFilter(null)).toEqual({ q: '', statuses: [], tags: [], timeStep: ANY_TIME, have: '', haveMode: 'any', excluded: [DISLIKED] });
   });
   it('formats minutes', () => {
     expect(formatMinutes(45)).toBe('45 Min.');
@@ -203,5 +203,19 @@ describe('closest recipes when nothing matches (#13)', () => {
     expect(closestRecipes(C, { tags: ['suppe'], statuses: ['standard'] }).recipes).toEqual([]);
     const res = closestRecipes(C, { q: 'salat', tags: ['ofen'], maxMinutes: 30 });
     expect(res.recipes.map((x) => x.recipe.title)).toEqual(['Salat']);
+  });
+});
+
+describe('disliked recipes', () => {
+  const R = [
+    { title: 'Gut', status: 'bewährt', tags: [], ingredients: [], total_minutes: 90 },
+    { title: 'Schlecht', status: 'bewährt', tags: [DISLIKED], ingredients: [], total_minutes: 10 },
+  ];
+  const excluded = [DISLIKED];
+
+  it('are hidden and never offered as a near match', () => {
+    expect(filterRecipes(R, { excluded }).map((r) => r.title)).toEqual(['Gut']);
+    const near = closestRecipes(R, { excluded, statuses: ['bewährt'], maxMinutes: 30 });
+    expect(near.recipes.map((s) => s.recipe.title)).toEqual(['Gut']);
   });
 });

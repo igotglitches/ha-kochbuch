@@ -28,6 +28,8 @@ export function timeStepLabel(step) {
 export const TIME_TICKS = ['15', '30', '45', '1h', '1½h', '2h', '3h', '∞'];
 
 export const OTHER_GROUP = 'Weitere';
+/** Recipes with this tag are filtered out unless the user says otherwise. */
+export const DISLIKED = 'nicht nochmal';
 
 /**
  * Arrange tags in the configured groups; tags in no group go to "Weitere".
@@ -136,7 +138,7 @@ export function closestRecipes(
   if (statuses.length)
     criteria.push({ label: statuses.map((s) => STATUS_LABELS[s] ?? s).join(' oder '), ok: (r) => statuses.includes(r.status) });
   for (const f of facets) criteria.push({ label: f.join(' oder '), ok: (r) => f.some((t) => r.tags.includes(t)) });
-  for (const t of excluded) criteria.push({ label: `ohne ${t}`, ok: (r) => !r.tags.includes(t) });
+  for (const t of excluded.filter((t) => t !== DISLIKED)) criteria.push({ label: `ohne ${t}`, ok: (r) => !r.tags.includes(t) });
   if (have.length && haveMode === 'all')
     for (const t of have) criteria.push({ label: `mit ${t}`, ok: (r) => ingredientHits(r, [t]) > 0 });
   else if (have.length) criteria.push({ label: `mit ${have.join(' oder ')}`, ok: (r) => ingredientHits(r, have) > 0 });
@@ -145,6 +147,7 @@ export function closestRecipes(
 
   const words = fold(q).split(/\s+/).filter(Boolean);
   const scored = recipes
+    .filter((r) => !(excluded.includes(DISLIKED) && r.tags.includes(DISLIKED)))
     .filter((r) => {
       if (!words.length) return true;
       const hay = fold([r.title, ...r.tags, ...(r.ingredients || [])].join(' '));
@@ -168,12 +171,13 @@ export function closestRecipes(
 
 /** Restore saved filter state; tolerates older or broken formats. */
 export function loadFilter(json) {
-  let raw = {};
+  let raw = null;
   try {
-    raw = JSON.parse(json || '{}') || {};
+    raw = JSON.parse(json);
   } catch {
-    raw = {};
+    raw = null;
   }
+  raw ||= { excluded: [DISLIKED] }; // nothing saved yet
   const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
   const step = Number.isInteger(raw.timeStep) && raw.timeStep >= 0 && raw.timeStep <= ANY_TIME ? raw.timeStep : ANY_TIME;
   return {

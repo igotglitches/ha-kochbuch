@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- Rezepte mit dem Tag **nicht nochmal** sind in der Übersicht ausgeblendet; im Filter lassen sie sich wieder anzeigen.
+
 ## 0.4.3
 
 - iPhone: Beim Button „Einkaufsliste“ fehlte das Mittelstück (#25).

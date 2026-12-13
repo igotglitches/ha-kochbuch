@@ -6,6 +6,7 @@
   import { navigate } from '../lib/router.svelte.js';
   import BlockEditor from '../components/BlockEditor.svelte';
   import TagPicker from '../components/TagPicker.svelte';
+  import { DISLIKED } from '../lib/filter.js';
   import TopBar from '../components/TopBar.svelte';
 
   let { slug = null, draft = null } = $props();
@@ -185,7 +186,7 @@
         </div>
         <div class="field">
           <span class="field-label">Tags</span>
-          <TagPicker bind:selected={form.tags} groups={tagInfo.tag_groups} known={tagInfo.tags} />
+          <TagPicker bind:selected={form.tags} groups={tagInfo.tag_groups} known={[...tagInfo.tags, DISLIKED]} />
         </div>
         <div class="row">
           <label class="field"><span>Arbeitszeit</span><input bind:value={form.active} placeholder="20 min" /></label>
