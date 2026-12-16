@@ -241,7 +241,8 @@
     <section class="photo-actions">
       <input bind:this={fileInput} type="file" accept="image/*" onchange={onPhoto} hidden />
       <button onclick={() => fileInput.click()} disabled={uploading}>
-        📷 {uploading ? 'Lade hoch …' : photo ? 'Foto ändern' : 'Foto hinzufügen'}
+        <svg class="cam" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        {uploading ? 'Lade hoch …' : photo ? 'Foto ändern' : 'Foto hinzufügen'}
       </button>
     </section>
   </div>
@@ -286,6 +287,7 @@
   }
   .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
+  .cam { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
   .originals { display: flex; gap: 10px; overflow-x: auto; }
   .originals img { height: 160px; width: auto; border-radius: 14px; display: block; }
   .pin { display: grid; place-items: center; color: var(--text); }

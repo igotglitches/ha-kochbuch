@@ -277,6 +277,10 @@
   .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .search-row input { flex: 1; }
   .filter-btn { flex: none; background: var(--field); }
+  .search-row input::placeholder { color: var(--muted); }
+  @media (prefers-color-scheme: light) {
+    .search-row input:not(:focus), .filter-btn { background: var(--card); }
+  }
   .filter-btn.on { background: var(--accent-soft); color: var(--accent); }
   .count-badge {
     min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font-size: 0.8rem;

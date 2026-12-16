@@ -101,9 +101,9 @@
       {#each Object.entries(TYPES) as [k, label]}<option value={k}>{label}{k === 'step' && number ? ` ${number}` : ''}</option>{/each}
     </select>
     <div class="tools">
-      <button class="icon ghost" onclick={() => onmove(-1)} disabled={first} aria-label="Nach oben">↑</button>
-      <button class="icon ghost" onclick={() => onmove(1)} disabled={last} aria-label="Nach unten">↓</button>
-      <button class="icon ghost" onclick={onremove} aria-label="Block löschen">🗑</button>
+      <button class="icon" onclick={() => onmove(-1)} disabled={first} aria-label="Nach oben">↑</button>
+      <button class="icon" onclick={() => onmove(1)} disabled={last} aria-label="Nach unten">↓</button>
+      <button class="icon" onclick={onremove} aria-label="Block löschen">🗑</button>
     </div>
   </div>
 
@@ -145,7 +145,8 @@
   .block.note { background: var(--card-2); }
   .head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
   .head select { width: auto; font-weight: 600; }
-  .tools { margin-left: auto; display: flex; }
+  .tools { margin-left: auto; display: flex; gap: 6px; }
+  .note .tools button { background: var(--card); }
   .left { justify-content: flex-start; margin-top: 8px; }
   .preview { margin-top: 10px; padding: 10px 14px; --r: 20px; background: var(--bg); }
   .preview p { margin: 4px 0 0; line-height: 1.7; }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5
+
+- Heller Modus: Suchfeld und Filter-Button heben sich besser vom Hintergrund ab (#27).
+- Editor: Die Buttons zum Verschieben und Löschen eines Schritts sind als Buttons erkennbar (#28).
+- Neues Kamerasymbol am Foto-Button, sauber ausgerichtet (#29).
+
 ## 0.4.4
 
 - Rezepte mit dem Tag **nicht nochmal** sind in der Übersicht ausgeblendet; im Filter lassen sie sich wieder anzeigen.
