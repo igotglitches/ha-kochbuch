@@ -1,4 +1,5 @@
 <script>
+  import Icon from './Icon.svelte';
   import { photoUrl } from '../lib/api.js';
   import { STATUS_LABELS, formatMinutes } from '../lib/filter.js';
   import { recipeHash } from '../lib/routes.js';
@@ -10,20 +11,20 @@
 
 <a class="card-link sq-card" href={recipeHash(recipe.slug)}>
   <div class="photo" style:--hue={hue}>
-    {#if img}<img src={img} alt="" loading="lazy" />{:else}<span aria-hidden="true">🍲</span>{/if}
-    {#if pinned}<span class="pin-mark" title="Angepinnt">📌<span class="sr">angepinnt</span></span>{/if}
+    {#if img}<img src={img} alt="" loading="lazy" />{:else}<span class="placeholder"><Icon name="pot" /></span>{/if}
+    {#if pinned}<span class="pin-mark" title="Angepinnt"><Icon name="pin" filled /><span class="sr">angepinnt</span></span>{/if}
   </div>
   <div class="body">
     <h3>{recipe.title}</h3>
-    {#if hint}<p class="hint">✓ {hint}</p>{/if}
-    {#if missing.length}<p class="miss">✕ nicht: {missing.join(', ')}</p>{/if}
+    {#if hint}<p class="hint"><Icon name="check" /> {hint}</p>{/if}
+    {#if missing.length}<p class="miss"><Icon name="x" /> nicht: {missing.join(', ')}</p>{/if}
     {#if recipe.error}<p class="error small">Fehler in der Datei</p>{/if}
     <div class="meta">
       <span class="badge s-{recipe.status}">{STATUS_LABELS[recipe.status] ?? recipe.status}</span>
       {#if recipe.active_minutes || recipe.total_minutes}
         <span class="times">
-          {#if recipe.active_minutes}<span title="Arbeitszeit">👐 {formatMinutes(recipe.active_minutes)}</span>{/if}
-          {#if recipe.total_minutes}<span title="Gesamtzeit">⏱ {formatMinutes(recipe.total_minutes)}</span>{/if}
+          {#if recipe.active_minutes}<span title="Arbeitszeit"><Icon name="hand" /> {formatMinutes(recipe.active_minutes)}</span>{/if}
+          {#if recipe.total_minutes}<span title="Gesamtzeit"><Icon name="clock" /> {formatMinutes(recipe.total_minutes)}</span>{/if}
         </span>
       {/if}
     </div>
@@ -31,6 +32,7 @@
 </a>
 
 <style>
+  .placeholder { --icon-stroke: 1.5; color: #1f1b16; opacity: 0.55; }
   .card-link {
     display: flex; flex-direction: column; text-decoration: none; color: inherit;
     background: var(--card); overflow: hidden;

@@ -5,7 +5,7 @@ slope (G3) and grows slowly into the apex; there is no visible start of the radi
 Each corner is an image of its own, positioned with CSS `mask`, which all browsers know.
 The corner reaches 1.25 x the nominal radius along each edge.
 
-Text buttons are pills: each end is one half turn whose curvature rises the same way from
+Text buttons are pills (clipped with `clip-path`, not `mask`): each end is one half turn whose curvature rises the same way from
 zero and then stays constant, so the end is round but has no visible start either.
 
 Run: .venv/Scripts/python scripts/squircle.py  -> prints the CSS variables, redraws icon/logo.
@@ -51,12 +51,15 @@ def pill_end(n: int = 128) -> list[tuple[float, float]]:
     return [(px / height, py / height) for px, py in pts]
 
 
-def end_url(flip_x: bool) -> str:
+def pill_polygon(step: int = 2) -> str:
+    """CSS polygon() of a pill: both ends from pill_end(), x relative to --c (the end width).
+    A polygon clip instead of mask layers: iOS left out parts of the layered mask (#25)."""
     pts = pill_end()
     width = max(x for x, _ in pts)
-    w = round(100 * width, 2)
-    d = "M" + " L".join(f"{round(100 * (width - x if flip_x else x), 2):g} {round(100 * y, 2):g}" for x, y in pts) + " Z"
-    return svg_url(f"0 0 {w:g} 100", d)
+    pts = pts[::step] + ([pts[-1]] if (len(pts) - 1) % step else [])
+    left = [f"calc(var(--c) * {round(1 - x / width, 4):g}) {round(100 * y, 2):g}%" for x, y in pts]
+    right = [f"calc(100% - var(--c) * {round(1 - x / width, 4):g}) {round(100 * y, 2):g}%" for x, y in reversed(pts)]
+    return "polygon(" + ", ".join(left + right) + ")"
 
 
 def svg_url(view_box: str, d: str) -> str:
@@ -96,7 +99,7 @@ def redraw_icon(path: Path):
 if __name__ == "__main__":
     for name, flips in {"tl": (True, False), "tr": (False, False), "br": (False, True), "bl": (True, True)}.items():
         print(f"  --sq-{name}: {corner_url(*flips)};")
-    print(f"  --sq-end-l: {end_url(True)};\n  --sq-end-r: {end_url(False)};")
+    print(f"  clip-path: {pill_polygon()};")
     print(f"  end width / height: {max(x for x, _ in pill_end()):.3f}")
     root = Path(__file__).resolve().parents[1] / "kochbuch"
     for file in ("icon.png", "logo.png"):

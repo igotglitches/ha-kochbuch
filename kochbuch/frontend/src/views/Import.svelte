@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { postForm } from '../lib/api.js';
   import { recipeHash } from '../lib/routes.js';
   import TopBar from '../components/TopBar.svelte';
@@ -11,12 +12,12 @@
   let input = $state();
 
   const LABELS = {
-    importiert: '✓ importiert',
-    'unverändert': '= schon vorhanden',
-    'übersprungen': '! nicht überschrieben',
-    'überschrieben': '✓ überschrieben',
-    foto: '✓ Foto',
-    fehler: '✗ Fehler',
+    importiert: 'importiert',
+    'unverändert': 'schon vorhanden',
+    'übersprungen': 'nicht überschrieben',
+    'überschrieben': 'überschrieben',
+    foto: 'Foto',
+    fehler: 'Fehler',
   };
 
   const counts = $derived(
@@ -74,12 +75,12 @@
     <section class="card result">
       <h2>Ergebnis</h2>
       <p class="summary">
-        {#each Object.entries(counts) as [status, n]}<span class="pill st-{status}">{n} {LABELS[status]?.slice(2) ?? status}</span>{/each}
+        {#each Object.entries(counts) as [status, n]}<span class="pill st-{status}">{n} {LABELS[status] ?? status}</span>{/each}
       </p>
       <ul>
         {#each results as r}
           <li class="st-{r.status}">
-            <span class="state">{LABELS[r.status] ?? r.status}</span>
+            <span class="state">{#if ['importiert', 'überschrieben', 'foto'].includes(r.status)}<Icon name="check" /> {:else if r.status === 'fehler'}<Icon name="x" /> {/if}{LABELS[r.status] ?? r.status}</span>
             <span class="name">
               {#if r.slug && r.status !== 'fehler'}<a href={recipeHash(r.slug)}>{r.file}</a>{:else}{r.file}{/if}
               {#if r.message}<br /><span class="muted small">{r.message}</span>{/if}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.6
+
+- Alle Symbole (Pin, Einkaufswagen, Uhr, Hand, Flamme, Pfeile, Papierkorb, Kamera …) stammen jetzt aus einem gemeinsamen Satz statt aus Emojis; der Pin erscheint nur noch einmal.
+- Editor: Pfeile und Papierkorb sind kräftiger und als Buttons erkennbar; die Kamera am Foto-Button sitzt mittig (#28, #29).
+- Beschriftete Buttons (z. B. „Einkaufsliste“, „Filter“) werden auf dem iPhone hoffentlich nicht mehr teilweise ausgeblendet; die runden Enden werden jetzt anders gezeichnet (#25).
+
 ## 0.4.5
 
 - Heller Modus: Suchfeld und Filter-Button heben sich besser vom Hintergrund ab (#27).

@@ -1,4 +1,5 @@
 <script>
+  import Icon from './Icon.svelte';
   // Renders parsed step items. Quantities appear inline ("250 g Mehl").
   let { items = [], onIngredient = null } = $props();
 
@@ -19,7 +20,7 @@
   {:else if item.type === 'cookware'}
     <span class="ware">{item.name}</span>
   {:else if item.type === 'timer'}
-    <span class="timer">⏱ {qty(item)}{item.name ? ` (${item.name})` : ''}</span>
+    <span class="timer"><Icon name="clock" /> {qty(item)}{item.name ? ` (${item.name})` : ''}</span>
   {/if}
 {/each}
 

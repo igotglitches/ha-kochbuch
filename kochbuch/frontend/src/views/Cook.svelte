@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { getJson, query } from '../lib/api.js';
   import { recipeHash } from '../lib/routes.js';
   import { navigate } from '../lib/router.svelte.js';
@@ -69,7 +70,7 @@
 
 <div class="cook" class:big role="region" aria-label="Kochmodus" ontouchstart={touchStart} ontouchend={touchEnd}>
   <header>
-    <button class="ghost" onclick={exit} aria-label="Kochmodus beenden">✕</button>
+    <button class="ghost" onclick={exit} aria-label="Kochmodus beenden"><Icon name="x" /></button>
     <div class="title">
       <div class="name">{recipe?.title ?? ''}</div>
       {#if steps.length && !finished}<div class="muted">Schritt {index + 1} von {steps.length}{step?.section ? ` · ${step.section}` : ''}</div>{/if}
@@ -87,7 +88,7 @@
       <p>Dieses Rezept hat noch keine Schritte.</p>
     {:else if finished}
       <div class="done">
-        <div class="emoji" aria-hidden="true">🎉</div>
+        <div class="emoji"><Icon name="done" /></div>
         <h2>Fertig! Guten Appetit.</h2>
         <p class="muted">Notizen, Bewertung und Kochprotokoll kommen in einer späteren Version.</p>
       </div>
@@ -105,12 +106,12 @@
 
   <footer>
     {#if finished}
-      <button onclick={() => go(-1)}>‹ Zurück</button>
+      <button onclick={() => go(-1)}><Icon name="left" /> Zurück</button>
       <button class="primary" onclick={exit}>Beenden</button>
     {:else}
-      <button onclick={() => go(-1)} disabled={index === 0}>‹ Zurück</button>
+      <button onclick={() => go(-1)} disabled={index === 0}><Icon name="left" /> Zurück</button>
       <button class="primary" onclick={() => go(1)} disabled={!steps.length}>
-        {index === steps.length - 1 ? 'Fertig' : 'Weiter ›'}
+        {#if index === steps.length - 1}Fertig{:else}Weiter <Icon name="right" />{/if}
       </button>
     {/if}
   </footer>
@@ -141,5 +142,5 @@
   footer { display: flex; gap: 12px; padding: 12px 16px 16px; max-width: 820px; width: 100%; margin: 0 auto; }
   footer button { flex: 1; --h: 64px; min-height: 64px; font-size: 1.15rem; }
   .done { text-align: center; margin-top: 10vh; }
-  .emoji { font-size: 4rem; }
+  .emoji { font-size: 4rem; --icon-stroke: 1.5; color: var(--ok); }
 </style>

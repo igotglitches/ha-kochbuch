@@ -1,13 +1,12 @@
 <script>
+  import Icon from './Icon.svelte';
   let { title = '', back = null, hideInHA = false, children } = $props();
 </script>
 
 <header class:hide-in-ha={hideInHA}>
   {#if back}
     <a class="back" href={back} aria-label="Zurück">
-      <svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true">
-        <path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <Icon name="left" />
     </a>
   {/if}
   <div class="bar-title">{title}</div>
@@ -35,7 +34,7 @@
   .bar-title { flex: 1; margin: 0; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .back {
     width: 44px; height: 44px; display: grid; place-items: center;
-    color: var(--accent);
+    color: var(--accent); font-size: 1.4rem;
   }
   .slot { display: flex; gap: 8px; }
 </style>

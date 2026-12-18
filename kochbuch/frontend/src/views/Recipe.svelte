@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { getJson, photoUrl, query, sendJson, uploadFile } from '../lib/api.js';
   import { STATUS_LABELS, formatServings } from '../lib/filter.js';
   import { recipeHash } from '../lib/routes.js';
@@ -108,13 +109,7 @@
     aria-label={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
     title={pinned ? 'Nicht mehr anpinnen' : 'Anpinnen'}
     onclick={togglePin}>
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      {#if pinned}
-        <path fill="currentColor" d="M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/>
-      {:else}
-        <path fill="currentColor" d="M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4h4m3-2H7a1 1 0 0 0 0 2h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1a1 1 0 0 0 0-2z"/>
-      {/if}
-    </svg>
+    <Icon name="pin" filled={pinned} />
   </button>
   <a class="btn" href={recipeHash(slug, 'edit')}>Bearbeiten</a>
 </TopBar>
@@ -133,9 +128,9 @@
     </div>
     {#if recipe.times.active_label || recipe.times.total_label}
       <p class="times">
-        {#if recipe.times.active_label}<span>👐 Arbeitszeit <b>{recipe.times.active_label}</b></span>{/if}
-        {#if recipe.times.cook_label}<span>🔥 Koch-/Backzeit <b>{recipe.times.cook_label}</b></span>{/if}
-        {#if recipe.times.total_label}<span>⏱ Gesamt <b>{recipe.times.total_label}</b></span>{/if}
+        {#if recipe.times.active_label}<span><Icon name="hand" /> Arbeitszeit <b>{recipe.times.active_label}</b></span>{/if}
+        {#if recipe.times.cook_label}<span><Icon name="flame" /> Koch-/Backzeit <b>{recipe.times.cook_label}</b></span>{/if}
+        {#if recipe.times.total_label}<span><Icon name="clock" /> Gesamt <b>{recipe.times.total_label}</b></span>{/if}
       </p>
     {/if}
     {#if recipe.source || recipe.author}
@@ -151,9 +146,9 @@
         <div class="scale-row">
           <span>Portionen</span>
           <div class="stepper">
-            <button class="icon" onclick={() => stepServings(-1)} aria-label="Weniger">−</button>
+            <button class="icon" onclick={() => stepServings(-1)} aria-label="Weniger"><Icon name="minus" /></button>
             <b>{formatServings(recipe.scaling.servings)}</b>
-            <button class="icon" onclick={() => stepServings(1)} aria-label="Mehr">+</button>
+            <button class="icon" onclick={() => stepServings(1)} aria-label="Mehr"><Icon name="plus" /></button>
           </div>
         </div>
       {/if}
@@ -215,7 +210,7 @@
         {#if block.type === 'section'}
           <h3 class="section">{block.name}</h3>
         {:else if block.type === 'note'}
-          <aside class="note sq">💡 {block.text}</aside>
+          <aside class="note sq"><Icon name="bulb" /> {block.text}</aside>
         {:else}
           <div class="step">
             <span class="num">{block.number}</span>
@@ -241,7 +236,7 @@
     <section class="photo-actions">
       <input bind:this={fileInput} type="file" accept="image/*" onchange={onPhoto} hidden />
       <button onclick={() => fileInput.click()} disabled={uploading}>
-        <svg class="cam" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <Icon name="camera" />
         {uploading ? 'Lade hoch …' : photo ? 'Foto ändern' : 'Foto hinzufügen'}
       </button>
     </section>
@@ -287,7 +282,6 @@
   }
   .note { background: var(--card-2); --r: 20px; padding: 12px 14px; margin: 0 0 16px; white-space: pre-line; }
   .photo-actions { margin-top: 32px; }
-  .cam { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
   .originals { display: flex; gap: 10px; overflow-x: auto; }
   .originals img { height: 160px; width: auto; border-radius: 14px; display: block; }
   .pin { display: grid; place-items: center; color: var(--text); }

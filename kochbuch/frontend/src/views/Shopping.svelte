@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   // Shopping list (#15): all ingredients of the pinned recipes, scaled and combined,
   // shown as a plain list to copy into a separate shopping app.
   import { getJson, sendJson } from '../lib/api.js';
@@ -86,7 +87,7 @@
     <p class="muted">Lade …</p>
   {:else if !pinned.length}
     <div class="card">
-      <p>Noch kein Rezept angepinnt. Pinne die Rezepte an, die du kochen willst (📌 auf der Rezeptseite) –
+      <p>Noch kein Rezept angepinnt. Pinne die Rezepte an, die du kochen willst (<Icon name="pin" /> auf der Rezeptseite) –
         die Einkaufsliste fasst dann alle Zutaten zusammen.</p>
       <a class="btn" href="#/">Zur Übersicht</a>
     </div>
@@ -99,12 +100,12 @@
             <a href={`#/r/${encodeURIComponent(r.slug)}`} class="rtitle">{r.title}</a>
             {#if r.base_servings}
               <div class="stepper" aria-label={`Portionen für ${r.title}`}>
-                <button class="icon" onclick={() => step(r, -1)} aria-label={`Weniger Portionen: ${r.title}`}>−</button>
+                <button class="icon" onclick={() => step(r, -1)} aria-label={`Weniger Portionen: ${r.title}`}><Icon name="minus" /></button>
                 <b>{formatServings(r.servings)}</b>
-                <button class="icon" onclick={() => step(r, 1)} aria-label={`Mehr Portionen: ${r.title}`}>+</button>
+                <button class="icon" onclick={() => step(r, 1)} aria-label={`Mehr Portionen: ${r.title}`}><Icon name="plus" /></button>
               </div>
             {/if}
-            <button class="ghost icon unpin" onclick={() => unpin(r)} aria-label={`${r.title} von der Liste nehmen`} title="Nicht mehr anpinnen">✕</button>
+            <button class="ghost icon unpin" onclick={() => unpin(r)} aria-label={`${r.title} von der Liste nehmen`} title="Nicht mehr anpinnen"><Icon name="x" /></button>
           </li>
         {/each}
       </ul>
@@ -113,7 +114,7 @@
     <section class="card">
       <div class="head">
         <h2>Zutaten</h2>
-        <button class="primary" onclick={copy} disabled={!items.length}>{copied ? 'Kopiert ✓' : 'Liste kopieren'}</button>
+        <button class="primary" onclick={copy} disabled={!items.length}>{#if copied}Kopiert <Icon name="check" />{:else}Liste kopieren{/if}</button>
       </div>
       <ul class="items" aria-label="Einkaufsliste">
         {#each items as i (i.key)}

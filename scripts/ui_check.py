@@ -226,12 +226,12 @@ def main(out: Path):
                 page.get_by_role("button", name="alle", exact=True).click()
                 # nobody has both: nearest recipes, clearly labelled (#13)
                 expect(page.get_by_text("Kein Rezept erfüllt alle Filter.")).to_be_visible()
-                expect(page.get_by_text("✕ nicht: mit Zwiebeln")).to_be_visible()  # Rührkuchen
-                expect(page.get_by_text("✕ nicht: mit Zucker")).to_be_visible()  # Kartoffelsuppe
+                expect(page.get_by_text("nicht: mit Zwiebeln")).to_be_visible()  # Rührkuchen
+                expect(page.get_by_text("nicht: mit Zucker")).to_be_visible()  # Kartoffelsuppe
                 shot("02f-closest")
                 have.fill("Ei, Mehl")
                 expect(page.get_by_text("2 Rezepte")).to_be_visible()  # Pfannkuchen, Rührkuchen
-                expect(page.get_by_text("✓ 2 von 2 Zutaten")).to_have_count(2)
+                expect(page.get_by_text("2 von 2 Zutaten")).to_have_count(2)
                 shot("02d-have")
                 page.get_by_role("button", name="Fertig").click()
                 expect(page.get_by_text("Filter: mit Ei + Mehl")).to_be_visible()
@@ -252,7 +252,7 @@ def main(out: Path):
                 expect(page.get_by_text("Schritt 1 von 4")).to_be_visible()
                 expect(page.get_by_text("375 g").first).to_be_visible()  # scaling carried into cook mode
                 shot("04-cook")
-                page.get_by_role("button", name="Weiter ›").click()
+                page.get_by_role("button", name="Weiter").click()
                 expect(page.get_by_text("Schritt 2 von 4")).to_be_visible()
                 page.get_by_role("button", name="Kochmodus beenden").click()
 
@@ -303,7 +303,7 @@ def main(out: Path):
                     if engine == "chromium":
                         ctx.grant_permissions(["clipboard-read", "clipboard-write"])
                     page.get_by_role("button", name="Liste kopieren").click()
-                    expect(page.get_by_role("button", name="Kopiert ✓")).to_be_visible()
+                    expect(page.get_by_role("button", name="Kopiert")).to_be_visible()
                     if engine == "chromium":
                         clip = page.evaluate("navigator.clipboard.readText()")
                         assert "275 g Mehl" in clip.splitlines() and "1 Pck. Backpulver" in clip.splitlines(), clip
@@ -378,8 +378,8 @@ def main(out: Path):
                     ])
                     expect(page.get_by_text("2 Dateien ausgewählt")).to_be_visible()
                     page.get_by_role("button", name="Importieren", exact=True).click()
-                    expect(page.get_by_text("✓ importiert")).to_be_visible()
-                    expect(page.get_by_text("! nicht überschrieben")).to_be_visible()
+                    expect(page.get_by_text("importiert", exact=True)).to_be_visible()
+                    expect(page.get_by_text("nicht überschrieben", exact=True)).to_be_visible()
                     shot("08-import")
                     page.get_by_role("link", name="Testsuppe.cook").click()
                     expect(page.get_by_text("Koch-/Backzeit")).to_be_visible()

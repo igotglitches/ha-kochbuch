@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { getJson, sendJson } from '../lib/api.js';
   import TopBar from '../components/TopBar.svelte';
 
@@ -46,15 +47,18 @@
     {:else if health}
       <p class="muted">Kochbuch Version {health.version}</p>
       <ul>
-        <li class="ok">Backend antwortet</li>
+        <li class="ok"><span class="mark"><Icon name="check" /></span>Backend antwortet</li>
         <li class:ok={health.data_dir_writable} class:bad={!health.data_dir_writable}>
+          <span class="mark"><Icon name={health.data_dir_writable ? 'check' : 'x'} /></span>
           Datenordner {health.data_dir_writable ? 'beschreibbar' : 'nicht beschreibbar'}
         </li>
         <li class:ok={health.homeassistant.connected} class:bad={!health.homeassistant.connected}>
+          <span class="mark"><Icon name={health.homeassistant.connected ? 'check' : 'x'} /></span>
           Home Assistant: {health.homeassistant.detail}
         </li>
         <li class:ok={health.homeassistant.ai_task_entities.length > 0}
             class:bad={health.homeassistant.ai_task_entities.length === 0}>
+          <span class="mark"><Icon name={health.homeassistant.ai_task_entities.length > 0 ? 'check' : 'x'} /></span>
           KI-Task: {health.homeassistant.ai_task_entities.join(', ') || 'keine gefunden'}
         </li>
       </ul>
@@ -82,7 +86,7 @@
   section + section { margin-top: 14px; }
   ul { list-style: none; padding: 0; margin: 0 0 20px; }
   li { padding: 10px 0 10px 32px; position: relative; border-bottom: 1px solid var(--line); }
-  li::before { content: '•'; position: absolute; left: 8px; color: var(--muted); }
-  li.ok::before { content: '✓'; color: var(--ok); font-weight: 700; }
-  li.bad::before { content: '✗'; color: var(--bad); font-weight: 700; }
+  li .mark { position: absolute; left: 4px; }
+  li.ok .mark { color: var(--ok); }
+  li.bad .mark { color: var(--bad); }
 </style>

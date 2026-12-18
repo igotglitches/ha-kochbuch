@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { getJson, sendJson } from '../lib/api.js';
   import { formToMeta, metaToForm, moveBlock, newBlock, withIds } from '../lib/editor.js';
   import { STATUS_LABELS } from '../lib/filter.js';
@@ -148,7 +149,7 @@
     {#if draftInfo}
       <section class="card draft-info" aria-label="Entwurf">
         <p><b>Entwurf aus {ORIGINS[draftInfo.origin] ?? 'der Erfassung'}.</b> Bitte Titel, Mengen und Schritte prüfen – erst mit „Speichern“ kommt das Rezept ins Kochbuch.</p>
-        {#each draftInfo.hints as hint}<p class="hint">⚠ {hint}</p>{/each}
+        {#each draftInfo.hints as hint}<p class="hint"><Icon name="warning" /> {hint}</p>{/each}
         {#if draftInfo.originals || draftInfo.has_photo}
           <div class="draft-images">
             {#each Array.from({ length: draftInfo.originals }, (_, i) => i + 1) as n}

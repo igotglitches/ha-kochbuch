@@ -1,4 +1,5 @@
 <script>
+  import Icon from '../components/Icon.svelte';
   import { getJson, sendJson } from '../lib/api.js';
   import { ANY_TIME, DISLIKED, STATUS_LABELS, TIME_STEPS, TIME_TICKS, allTags, closestRecipes, cycleTag, filterRecipes, tagState, groupTags, ingredientHits, loadFilter, parseIngredients, timeStepLabel, toggle } from '../lib/filter.js';
   import RecipeCard from '../components/RecipeCard.svelte';
@@ -100,10 +101,10 @@
   {#if pinnedRecipes.length}
     <section class="pinned" aria-label="Angepinnt">
       <div class="section-head">
-        <h2>📌 Angepinnt</h2>
+        <h2><Icon name="pin" /> Angepinnt</h2>
         <button class="ghost link" onclick={clearPins}>Liste leeren</button>
       </div>
-      <a class="btn shop" href="#/shopping">🛒 Einkaufsliste</a>
+      <a class="btn shop" href="#/shopping"><Icon name="cart" /> Einkaufsliste</a>
       <div class="grid">
         {#each pinnedRecipes as r (r.slug)}<RecipeCard recipe={r} pinned />{/each}
       </div>
@@ -115,7 +116,7 @@
     {#if recipes.length}
       <button class="filter-btn" class:on={activeCount > 0} aria-expanded={open} onclick={() => (open = !open)}>
         Filter{#if activeCount}<span class="count-badge">{activeCount}</span>{/if}
-        <span class="chev" class:up={open} aria-hidden="true">▾</span>
+        <span class="chev" class:up={open} aria-hidden="true"><Icon name="chevron" /></span>
       </button>
     {/if}
   </div>
@@ -151,7 +152,7 @@
         </div>
       </fieldset>
       {#if tagGroups.length}
-        <p class="muted hint group-hint">Innerhalb einer Gruppe genügt einer der Haken, die Gruppen werden kombiniert. Ein zweiter Klick schließt den Begriff aus (✕), ein dritter hebt das wieder auf.</p>
+        <p class="muted hint group-hint">Innerhalb einer Gruppe genügt einer der Haken, die Gruppen werden kombiniert. Ein zweiter Klick schließt den Begriff aus (<Icon name="x" />), ein dritter hebt das wieder auf.</p>
         {#each tagGroups as group (group.name)}
           <fieldset>
             <legend>{group.name}</legend>
@@ -224,7 +225,7 @@
     <p class="muted">Lade Rezepte …</p>
   {:else if recipes.length === 0}
     <div class="card empty">
-      <div class="big" aria-hidden="true">📖</div>
+      <div class="big"><Icon name="book" /></div>
       <h2>Noch keine Rezepte</h2>
       <p class="muted">Leg dein erstes Rezept an oder probier die App mit ein paar Beispielrezepten aus.</p>
       <div class="actions center">
@@ -255,7 +256,7 @@
   {/if}
 
   <footer class="foot">
-    <a class="muted" href="#/info">ⓘ Systeminfo</a>
+    <a class="muted" href="#/info"><Icon name="info" /> Systeminfo</a>
   </footer>
 </div>
 
@@ -325,7 +326,7 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
   .count { font-size: 0.85rem; margin: 4px 0 8px; }
   .empty { text-align: center; padding: 28px 16px; margin-top: 16px; }
-  .big { font-size: 3.5rem; }
+  .big { font-size: 3.5rem; --icon-stroke: 1.5; }
   .center { justify-content: center; }
   .pinned { margin-bottom: 18px; }
   .have-mode { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; font-size: 0.9rem; }

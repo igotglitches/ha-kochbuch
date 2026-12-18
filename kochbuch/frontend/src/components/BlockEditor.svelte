@@ -1,4 +1,5 @@
 <script>
+  import Icon from './Icon.svelte';
   import { sendJson } from '../lib/api.js';
   import { insertAt, replaceSpan } from '../lib/editor.js';
   import IngredientDialog from './IngredientDialog.svelte';
@@ -101,9 +102,9 @@
       {#each Object.entries(TYPES) as [k, label]}<option value={k}>{label}{k === 'step' && number ? ` ${number}` : ''}</option>{/each}
     </select>
     <div class="tools">
-      <button class="icon" onclick={() => onmove(-1)} disabled={first} aria-label="Nach oben">↑</button>
-      <button class="icon" onclick={() => onmove(1)} disabled={last} aria-label="Nach unten">↓</button>
-      <button class="icon" onclick={onremove} aria-label="Block löschen">🗑</button>
+      <button class="icon" onclick={() => onmove(-1)} disabled={first} aria-label="Nach oben"><Icon name="up" /></button>
+      <button class="icon" onclick={() => onmove(1)} disabled={last} aria-label="Nach unten"><Icon name="down" /></button>
+      <button class="icon" onclick={onremove} aria-label="Block löschen"><Icon name="trash" /></button>
     </div>
   </div>
 
